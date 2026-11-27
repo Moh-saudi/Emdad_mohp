@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireActionPermission } from "@/lib/auth-server";
 import { parseSupabaseError } from "@/lib/errors";
+import { encryptForAdmin } from "@/lib/crypto";
 import type { UserRole } from "@/lib/roles";
 import type { TechnicalBodyLevel } from "@/lib/org-levels";
 
@@ -332,6 +333,7 @@ export async function createUserAction(
     national_id: nationalId,
     role,
     technical_body_id: primaryBodyId || technicalBodyIds[0] || null,
+    encrypted_password: encryptForAdmin(password),
   });
 
   if (profileError) {
@@ -418,12 +420,16 @@ export async function updateUserDetailsAction(
     national_id: string | null;
     technical_body_id: string | null;
     role?: UserRole;
+    encrypted_password?: string;
   } = {
     full_name: fullName,
     phone,
     national_id: nationalId,
     technical_body_id: technicalBodyId,
   };
+  if (newPassword) {
+    updatePayload.encrypted_password = encryptForAdmin(newPassword);
+  }
   if (currentUser.id !== targetUserId && role) {
     updatePayload.role = role;
   }

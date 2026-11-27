@@ -164,6 +164,7 @@ export interface Database {
           national_id: string | null;
           role: UserRole;
           technical_body_id: string | null;
+          encrypted_password: string | null;
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -176,6 +177,7 @@ export interface Database {
           national_id?: string | null;
           role?: UserRole;
           technical_body_id?: string | null;
+          encrypted_password?: string | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -188,6 +190,7 @@ export interface Database {
           national_id?: string | null;
           role?: UserRole;
           technical_body_id?: string | null;
+          encrypted_password?: string | null;
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;

@@ -10,6 +10,7 @@ import {
   Pencil,
   MessageCircle,
   Eye,
+  EyeOff,
 } from "lucide-react";
 import {
   createUserAction,
@@ -32,6 +33,7 @@ interface UserRow {
   national_id: string | null;
   role: UserRole;
   technical_body_id: string | null;
+  savedPassword?: string | null;
   is_active: boolean;
   created_at?: string;
 }
@@ -110,6 +112,7 @@ export default function UsersClient({
   const [sendWaOnAdd, setSendWaOnAdd] = useState(true);
 
   const [viewUser, setViewUser] = useState<UserRow | null>(null);
+  const [showSavedPwd, setShowSavedPwd] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editFullName, setEditFullName] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -542,6 +545,56 @@ export default function UsersClient({
                         {viewUser.technical_body_id
                           ? bodyMap.get(viewUser.technical_body_id) || "—"
                           : "غير محدد"}
+                      </div>
+                    </div>
+                    <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs text-slate-500">
+                            كلمة المرور المسجلة (للاطلاع الإداري فقط)
+                          </div>
+                          <div className="mt-1 font-mono text-sm font-bold text-slate-900" dir="ltr">
+                            {viewUser.savedPassword
+                              ? showSavedPwd
+                                ? viewUser.savedPassword
+                                : "••••••••••••"
+                              : "غير محفوظة (تم تغييرها بواسطة المستخدم أو قبل التفعيل)"}
+                          </div>
+                        </div>
+                        {viewUser.savedPassword && (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setShowSavedPwd((s) => !s)}
+                              className="btn-secondary btn-sm"
+                            >
+                              {showSavedPwd ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                              <span>{showSavedPwd ? "إخفاء" : "إظهار"}</span>
+                            </button>
+                            {viewUser.phone && viewUser.email && (
+                              <a
+                                href={
+                                  buildWhatsAppUrl({
+                                    phone: viewUser.phone,
+                                    fullName: viewUser.full_name,
+                                    email: viewUser.email,
+                                    password: viewUser.savedPassword,
+                                  }) || "#"
+                                }
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="btn-success btn-sm"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                                <span>إرسال واتساب</span>
+                              </a>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

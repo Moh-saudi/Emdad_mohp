@@ -21,9 +21,11 @@ import {
   User,
   Menu,
   X,
+  KeyRound,
 } from "lucide-react";
 import { ROLE_LABELS, type UserRole } from "@/lib/roles";
 import { logoutAction } from "@/app/login/actions";
+import { changeOwnPasswordAction } from "@/app/(app)/profile/actions";
 
 interface AppShellProps {
   user: {
@@ -125,6 +127,12 @@ export default function AppShell({ user, children }: AppShellProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [pwdModalOpen, setPwdModalOpen] = useState(false);
+  const [newPwd, setNewPwd] = useState("");
+  const [confirmPwd, setConfirmPwd] = useState("");
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [pwdSuccess, setPwdSuccess] = useState<string | null>(null);
+  const [isSavingPwd, setIsSavingPwd] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
@@ -262,7 +270,23 @@ export default function AppShell({ user, children }: AppShellProps) {
                   </div>
                 </div>
 
-                <div className="pt-2">
+                <div className="space-y-1 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProfileOpen(false);
+                      setPwdError(null);
+                      setPwdSuccess(null);
+                      setNewPwd("");
+                      setConfirmPwd("");
+                      setPwdModalOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                  >
+                    <KeyRound className="h-4 w-4 text-teal-700" />
+                    <span>تغيير كلمة المرور</span>
+                  </button>
+
                   <form action={logoutAction}>
                     <button
                       type="submit"
@@ -356,6 +380,94 @@ export default function AppShell({ user, children }: AppShellProps) {
         {/* Main Content */}
         <main className="flex-1 min-w-0 p-4 sm:p-6">{children}</main>
       </div>
+
+      {/* Self-Service Change Password Modal */}
+      {pwdModalOpen && (
+        <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setPwdError(null);
+              setPwdSuccess(null);
+              setIsSavingPwd(true);
+              const res = await changeOwnPasswordAction(newPwd, confirmPwd);
+              setIsSavingPwd(false);
+              if (res.error) {
+                setPwdError(res.error);
+              } else {
+                setPwdSuccess("تم تغيير كلمة المرور بنجاح");
+                setNewPwd("");
+                setConfirmPwd("");
+              }
+            }}
+            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <KeyRound className="h-5 w-5 text-teal-700" />
+                <span>تغيير كلمة المرور الخاصة بي</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPwdModalOpen(false)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {pwdError && <div className="alert-error">{pwdError}</div>}
+            {pwdSuccess && <div className="alert-success">{pwdSuccess}</div>}
+
+            <div>
+              <label className="form-label form-label-required mb-1">
+                كلمة المرور الجديدة (8 أحرف فأكثر)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                dir="ltr"
+                value={newPwd}
+                onChange={(e) => setNewPwd(e.target.value)}
+                className="input-field text-left"
+              />
+            </div>
+
+            <div>
+              <label className="form-label form-label-required mb-1">
+                تأكيد كلمة المرور الجديدة
+              </label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                dir="ltr"
+                value={confirmPwd}
+                onChange={(e) => setConfirmPwd(e.target.value)}
+                className="input-field text-left"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPwdModalOpen(false)}
+                className="btn-secondary"
+              >
+                إغلاق
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingPwd}
+                className="btn-primary"
+              >
+                {isSavingPwd ? "جاري الحفظ..." : "حفظ كلمة المرور"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

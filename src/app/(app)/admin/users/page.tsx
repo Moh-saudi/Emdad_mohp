@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requirePagePermission } from "@/lib/auth-server";
+import { decryptForAdmin } from "@/lib/crypto";
 import UsersClient from "./UsersClient";
 
 export default async function UsersPage() {
@@ -30,6 +31,7 @@ export default async function UsersPage() {
   const enrichedUsers = (users || []).map((u) => ({
     ...u,
     email: u.email || authEmailMap.get(u.id) || null,
+    savedPassword: decryptForAdmin(u.encrypted_password),
   }));
 
   const bodiesByUser: Record<string, string[]> = {};
