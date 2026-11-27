@@ -25,7 +25,7 @@ const PAGE_SIZE = 25;
 const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
   unpaid: { label: "غير مدفوع", cls: "bg-amber-100 text-amber-800" },
   in_payment: { label: "قيد السداد", cls: "bg-blue-100 text-blue-800" },
-  paid: { label: "مدفوع", cls: "bg-emerald-100 text-emerald-800" },
+  paid: { label: "تم مخاطبة المالية للدفع", cls: "bg-emerald-100 text-emerald-800" },
 };
 
 export default async function PdnListPage({ searchParams }: PdnListPageProps) {
@@ -203,7 +203,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
           <option value="">كل الحالات</option>
           <option value="unpaid">غير مدفوع</option>
           <option value="in_payment">قيد السداد</option>
-          <option value="paid">مدفوع</option>
+          <option value="paid">تم مخاطبة المالية للدفع</option>
         </select>
 
         <select

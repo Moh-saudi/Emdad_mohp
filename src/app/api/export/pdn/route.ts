@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/auth-server";
 const STATUS_AR: Record<string, string> = {
   unpaid: "غير مدفوع",
   in_payment: "قيد السداد",
-  paid: "مدفوع",
+  paid: "تم مخاطبة المالية للدفع",
 };
 
 export async function GET(request: NextRequest) {

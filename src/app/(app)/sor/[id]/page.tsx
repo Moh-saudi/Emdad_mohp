@@ -11,7 +11,7 @@ import { returnSorAction } from "../actions";
 const PDN_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
   unpaid: { label: "غير مدفوع", cls: "bg-amber-100 text-amber-800" },
   in_payment: { label: "قيد السداد", cls: "bg-blue-100 text-blue-800" },
-  paid: { label: "مدفوع", cls: "bg-emerald-100 text-emerald-800" },
+  paid: { label: "تم مخاطبة المالية للدفع", cls: "bg-emerald-100 text-emerald-800" },
 };
 
 export default async function SorDetailPage({
