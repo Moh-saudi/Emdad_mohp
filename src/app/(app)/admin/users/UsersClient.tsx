@@ -309,7 +309,9 @@ export default function UsersClient({
         </div>
       )}
 
-      {actionError && <div className="alert-error">{actionError}</div>}
+      {actionError && !modalOpen && !viewUser && !scopeUser && (
+        <div className="alert-error">{actionError}</div>
+      )}
 
       {/* Users Table */}
       <div className="table-wrapper">
