@@ -493,6 +493,11 @@ export default function UsersClient({
             </div>
 
             <div className="p-6 space-y-4">
+              {actionError && (
+                <div className="alert-error" role="alert">
+                  {actionError}
+                </div>
+              )}
               {editSuccessMsg && (
                 <div className="alert-success flex-wrap items-center justify-between">
                   <span>{editSuccessMsg}</span>
@@ -842,9 +847,9 @@ export default function UsersClient({
             </div>
 
             <form action={formAction} className="space-y-4 p-6">
-              {state.error && (
+              {(state.error || actionError) && (
                 <div className="alert-error" role="alert">
-                  {state.error}
+                  {state.error || actionError}
                 </div>
               )}
 
@@ -1105,12 +1110,21 @@ export default function UsersClient({
               </div>
               <button
                 type="button"
-                onClick={() => setScopeUser(null)}
+                onClick={() => {
+                  setActionError(null);
+                  setScopeUser(null);
+                }}
                 className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {actionError && (
+              <div className="alert-error" role="alert">
+                {actionError}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
