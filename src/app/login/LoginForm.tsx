@@ -1,8 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { Eye, EyeOff, Mail, ShieldCheck } from "lucide-react";
 import { loginAction } from "./actions";
+
+const REMEMBER_EMAIL_KEY = "emdad_remembered_email";
 
 export default function LoginForm({
   fiscalYearLabel,
@@ -13,6 +15,32 @@ export default function LoginForm({
     error: null,
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(REMEMBER_EMAIL_KEY);
+      if (saved) {
+        setEmail(saved);
+        setRememberMe(true);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleSubmit = () => {
+    try {
+      if (rememberMe && email.trim()) {
+        window.localStorage.setItem(REMEMBER_EMAIL_KEY, email.trim());
+      } else {
+        window.localStorage.removeItem(REMEMBER_EMAIL_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
@@ -79,7 +107,7 @@ export default function LoginForm({
               </div>
             )}
 
-            <form action={formAction} className="mt-6 space-y-5">
+            <form action={formAction} onSubmit={handleSubmit} className="mt-6 space-y-5">
               <div>
                 <label htmlFor="email" className="form-label mb-1.5 block">
                   البريد الإلكتروني المعتمد
@@ -92,6 +120,8 @@ export default function LoginForm({
                     required
                     autoComplete="email"
                     dir="ltr"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="name@mohp.gov.eg"
                     style={{ paddingRight: "2.5rem" }}
                     className="input-field text-left"
@@ -131,6 +161,18 @@ export default function LoginForm({
                     )}
                   </button>
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between text-xs">
+                <label className="flex cursor-pointer items-center gap-2 font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="h-4 w-4 rounded text-teal-700"
+                  />
+                  <span>تذكرني على هذا الجهاز</span>
+                </label>
               </div>
 
               <button
