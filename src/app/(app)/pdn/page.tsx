@@ -145,12 +145,21 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
         </div>
 
         <div className="no-print flex flex-wrap items-center gap-2">
-          <Link
-            href="/pdn?status=unpaid"
-            className="btn-secondary"
-          >
-            <span>عرض الأذون التي عليها الدور</span>
-          </Link>
+          {params.status === "unpaid" ? (
+            <Link
+              href="/pdn"
+              className="btn-primary"
+            >
+              <span>إلغاء فلتر الدور (عرض الكل)</span>
+            </Link>
+          ) : (
+            <Link
+              href="/pdn?status=unpaid"
+              className="btn-secondary"
+            >
+              <span>عرض الأذون التي عليها الدور</span>
+            </Link>
+          )}
 
           <PrintButton label="طباعة التقرير" />
 
@@ -247,6 +256,16 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
           <button type="submit" className="btn-primary shrink-0 px-3">
             بحث
           </button>
+          {(params.status ||
+            params.technical_body_id ||
+            params.supplier ||
+            params.sor_number ||
+            params.from_date ||
+            params.to_date) && (
+            <Link href="/pdn" className="btn-secondary shrink-0 px-3">
+              إلغاء الفلتر
+            </Link>
+          )}
         </div>
       </form>
 
