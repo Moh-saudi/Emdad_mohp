@@ -120,6 +120,7 @@ export default function UsersClient({
   const [showSavedPwd, setShowSavedPwd] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [editFullName, setEditFullName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editPassword, setEditPassword] = useState("");
   const [sendWaOnEdit, setSendWaOnEdit] = useState(true);
@@ -617,6 +618,7 @@ export default function UsersClient({
                       onClick={() => {
                         setEditMode(true);
                         setEditFullName(viewUser.full_name);
+                        setEditEmail(viewUser.email || "");
                         setEditPhone(viewUser.phone || "");
                         setEditPassword("");
                       }}
@@ -641,6 +643,20 @@ export default function UsersClient({
                         value={editFullName}
                         onChange={(e) => setEditFullName(e.target.value)}
                         className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label form-label-required mb-1">
+                        البريد الإلكتروني (للدخول)
+                      </label>
+                      <input
+                        name="email"
+                        type="email"
+                        required
+                        dir="ltr"
+                        value={editEmail}
+                        onChange={(e) => setEditEmail(e.target.value)}
+                        className="input-field text-left"
                       />
                     </div>
                     <div>

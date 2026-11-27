@@ -383,6 +383,7 @@ export async function updateUserDetailsAction(
   }
 
   const fullName = String(formData.get("full_name") || "").trim();
+  const email = String(formData.get("email") || "").trim();
   const phone = String(formData.get("phone") || "").trim() || null;
   const nationalId = String(formData.get("national_id") || "").trim() || null;
   const role = String(formData.get("role") || "").trim() as UserRole;
@@ -407,24 +408,33 @@ export async function updateUserDetailsAction(
   const adminClient = createAdminClient();
   const supabase = await createClient();
 
-  if (newPassword) {
-    const { error: pwdError } = await adminClient.auth.admin.updateUserById(
-      targetUserId,
-      { password: newPassword }
-    );
-    if (pwdError) {
-      return { error: pwdError.message || "تعذر تحديث كلمة المرور" };
+  if (newPassword || email) {
+    const authUpdate: { password?: string; email?: string; email_confirm?: boolean } = {};
+    if (newPassword) authUpdate.password = newPassword;
+    if (email) {
+      authUpdate.email = email;
+      authUpdate.email_confirm = true;
     }
-    // تسجيل حدث تغيير كلمة المرور في سجل المراجعة بدون حفظ كلمة المرور نفسها
-    await supabase.rpc("log_event", {
-      p_action: "PASSWORD_CHANGED",
-      p_record: targetUserId,
-      p_details: { changed_by: currentUser.id },
-    });
+    const { error: authUpdErr } = await adminClient.auth.admin.updateUserById(
+      targetUserId,
+      authUpdate
+    );
+    if (authUpdErr) {
+      return { error: authUpdErr.message || "تعذر تحديث بيانات المصادقة" };
+    }
+    if (newPassword) {
+      // تسجيل حدث تغيير كلمة المرور في سجل المراجعة بدون حفظ كلمة المرور نفسها
+      await supabase.rpc("log_event", {
+        p_action: "PASSWORD_CHANGED",
+        p_record: targetUserId,
+        p_details: { changed_by: currentUser.id },
+      });
+    }
   }
 
   const updatePayload: {
     full_name: string;
+    email?: string;
     phone: string | null;
     national_id: string | null;
     technical_body_id: string | null;
@@ -438,6 +448,7 @@ export async function updateUserDetailsAction(
     technical_body_id: technicalBodyId,
     custom_permissions: customPermissions,
   };
+  if (email) updatePayload.email = email;
   if (newPassword) {
     updatePayload.encrypted_password = encryptForAdmin(newPassword);
   }
