@@ -9,6 +9,7 @@ export type Json =
 export type UserRole =
   | "admin"
   | "supervisor"
+  | "department_manager"
   | "finance_entry"
   | "contracts"
   | "finance_letters"
@@ -165,6 +166,7 @@ export interface Database {
           role: UserRole;
           technical_body_id: string | null;
           encrypted_password: string | null;
+          custom_permissions: string[];
           is_active: boolean;
           created_at: string;
           updated_at: string;
@@ -178,6 +180,7 @@ export interface Database {
           role?: UserRole;
           technical_body_id?: string | null;
           encrypted_password?: string | null;
+          custom_permissions?: string[];
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -191,6 +194,7 @@ export interface Database {
           role?: UserRole;
           technical_body_id?: string | null;
           encrypted_password?: string | null;
+          custom_permissions?: string[];
           is_active?: boolean;
           created_at?: string;
           updated_at?: string;

@@ -4,7 +4,7 @@
 // ===========================================================
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { can, PERMISSIONS, type UserRole } from "@/lib/roles";
+import { can, type PermissionKey, type UserRole } from "@/lib/roles";
 
 export interface CurrentUser {
   id: string;
@@ -14,6 +14,7 @@ export interface CurrentUser {
   technicalBodyId: string | null;
   assignedTechnicalBodyIds: string[];
   assignedCategoryIds: string[];
+  customPermissions: string[];
   isActive: boolean;
 }
 
@@ -30,7 +31,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     await Promise.all([
       supabase
         .from("profiles")
-        .select("id, full_name, role, technical_body_id, is_active")
+        .select(
+          "id, full_name, role, technical_body_id, custom_permissions, is_active"
+        )
         .eq("id", user.id)
         .single(),
       supabase
@@ -58,6 +61,9 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     technicalBodyId: profile.technical_body_id,
     assignedTechnicalBodyIds: bodyIds,
     assignedCategoryIds: (userCats || []).map((r) => r.category_id),
+    customPermissions: Array.isArray(profile.custom_permissions)
+      ? profile.custom_permissions
+      : [],
     isActive: profile.is_active,
   };
 }
@@ -71,23 +77,23 @@ export async function requireAuth(): Promise<CurrentUser> {
 }
 
 export async function requirePagePermission(
-  permission: keyof typeof PERMISSIONS
+  permission: PermissionKey
 ): Promise<CurrentUser> {
   const user = await requireAuth();
-  if (!can(user.role, permission)) {
+  if (!can(user.role, permission, user.customPermissions)) {
     redirect("/");
   }
   return user;
 }
 
 export async function requireActionPermission(
-  permission: keyof typeof PERMISSIONS
+  permission: PermissionKey
 ): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) {
     throw new Error("FORBIDDEN");
   }
-  if (!can(user.role, permission)) {
+  if (!can(user.role, permission, user.customPermissions)) {
     throw new Error("FORBIDDEN");
   }
   return user;

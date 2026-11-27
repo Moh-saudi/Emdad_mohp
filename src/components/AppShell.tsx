@@ -23,7 +23,7 @@ import {
   X,
   KeyRound,
 } from "lucide-react";
-import { ROLE_LABELS, type UserRole } from "@/lib/roles";
+import { ROLE_LABELS, type PermissionKey, type UserRole } from "@/lib/roles";
 import { logoutAction } from "@/app/login/actions";
 import { changeOwnPasswordAction } from "@/app/(app)/profile/actions";
 
@@ -32,6 +32,7 @@ interface AppShellProps {
     fullName: string;
     email: string;
     role: UserRole;
+    customPermissions: string[];
   };
   children: React.ReactNode;
 }
@@ -41,6 +42,7 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   roles: UserRole[];
+  customPerm?: PermissionKey;
 }
 
 const MAIN_ITEMS: NavItem[] = [
@@ -48,43 +50,46 @@ const MAIN_ITEMS: NavItem[] = [
     href: "/",
     label: "لوحة القيادة والمتابعة",
     icon: LayoutDashboard,
-    roles: ["admin", "supervisor", "finance_entry", "contracts", "finance_letters", "viewer"],
+    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "viewer"],
   },
   {
     href: "/sor",
     label: "طلبات أوامر الإمداد",
     icon: FileText,
-    roles: ["admin", "supervisor", "finance_entry", "contracts", "finance_letters", "viewer"],
+    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "viewer"],
   },
   {
     href: "/sor/new",
     label: "تسجيل طلب إمداد",
     icon: PlusCircle,
     roles: ["finance_entry"],
+    customPerm: "CREATE_SOR",
   },
   {
     href: "/pdn",
     label: "أذون التسليم المسعّرة",
     icon: Receipt,
-    roles: ["admin", "supervisor", "finance_entry", "contracts", "finance_letters", "viewer"],
+    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "viewer"],
   },
   {
     href: "/pdn/new",
     label: "تسجيل إذن تسليم",
     icon: PlusCircle,
     roles: ["contracts"],
+    customPerm: "CREATE_PDN",
   },
   {
     href: "/payments",
     label: "المدفوعات وخطابات الصرف",
     icon: CreditCard,
-    roles: ["admin", "supervisor", "finance_entry", "contracts", "finance_letters", "viewer"],
+    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "viewer"],
   },
   {
     href: "/payments/new",
     label: "إنشاء مدفوعة جديدة",
     icon: PlusCircle,
     roles: ["contracts"],
+    customPerm: "CREATE_PAYMENT",
   },
 ];
 
@@ -94,12 +99,14 @@ const ADMIN_ITEMS: NavItem[] = [
     label: "الجهات الفنية",
     icon: Building2,
     roles: ["admin", "supervisor"],
+    customPerm: "MANAGE_REFERENCE",
   },
   {
     href: "/admin/categories",
     label: "شجرة الفئات",
     icon: FolderTree,
     roles: ["admin", "supervisor"],
+    customPerm: "MANAGE_REFERENCE",
   },
   {
     href: "/admin/stages",
@@ -118,6 +125,7 @@ const ADMIN_ITEMS: NavItem[] = [
     label: "سجل الحركات الرقابي",
     icon: ShieldAlert,
     roles: ["admin"],
+    customPerm: "VIEW_AUDIT_LOG",
   },
 ];
 
@@ -316,7 +324,11 @@ export default function AppShell({ user, children }: AppShellProps) {
             <div className="px-3 pb-1.5 pt-2 text-[11px] font-bold text-slate-400">
               المهام والعمليات
             </div>
-            {MAIN_ITEMS.filter((item) => item.roles.includes(user.role)).map(
+            {MAIN_ITEMS.filter(
+              (item) =>
+                item.roles.includes(user.role) ||
+                (item.customPerm && user.customPermissions.includes(item.customPerm))
+            ).map(
               (item) => {
                 const Icon = item.icon;
                 const active = isActiveLink(item.href);
@@ -341,12 +353,20 @@ export default function AppShell({ user, children }: AppShellProps) {
               }
             )}
 
-            {(user.role === "admin" || user.role === "supervisor") && (
+            {ADMIN_ITEMS.some(
+              (item) =>
+                item.roles.includes(user.role) ||
+                (item.customPerm && user.customPermissions.includes(item.customPerm))
+            ) && (
               <>
                 <div className="px-3 pb-1.5 pt-5 text-[11px] font-bold text-slate-400">
                   القيادة والرقابة المركزية
                 </div>
-                {ADMIN_ITEMS.filter((item) => item.roles.includes(user.role)).map((item) => {
+                {ADMIN_ITEMS.filter(
+                  (item) =>
+                    item.roles.includes(user.role) ||
+                    (item.customPerm && user.customPermissions.includes(item.customPerm))
+                ).map((item) => {
                   const Icon = item.icon;
                   const active = isActiveLink(item.href);
                   return (

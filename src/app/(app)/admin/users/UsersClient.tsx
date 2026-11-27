@@ -19,7 +19,11 @@ import {
   updateUserRoleAction,
   updateUserScopeAction,
 } from "../actions";
-import { ROLE_LABELS, type UserRole } from "@/lib/roles";
+import {
+  CUSTOM_PERMISSION_OPTIONS,
+  ROLE_LABELS,
+  type UserRole,
+} from "@/lib/roles";
 import {
   TECHNICAL_BODY_LEVEL_LABELS,
   type TechnicalBodyLevel,
@@ -33,6 +37,7 @@ interface UserRow {
   national_id: string | null;
   role: UserRole;
   technical_body_id: string | null;
+  custom_permissions?: string[];
   savedPassword?: string | null;
   is_active: boolean;
   created_at?: string;
@@ -721,6 +726,30 @@ export default function UsersClient({
                         className="input-field text-left font-mono"
                       />
                     </div>
+                    <div className="sm:col-span-2">
+                      <label className="form-label mb-1.5">
+                        صلاحيات تفصيلية إضافية (اختياري)
+                      </label>
+                      <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-300 p-3 text-xs sm:grid-cols-2">
+                        {CUSTOM_PERMISSION_OPTIONS.map((opt) => (
+                          <label
+                            key={opt.key}
+                            className="flex cursor-pointer items-center gap-2"
+                          >
+                            <input
+                              type="checkbox"
+                              name="custom_permissions"
+                              value={opt.key}
+                              defaultChecked={(
+                                viewUser.custom_permissions || []
+                              ).includes(opt.key)}
+                              className="h-4 w-4 rounded text-teal-700"
+                            />
+                            <span>{opt.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -953,6 +982,25 @@ export default function UsersClient({
                           className="h-4 w-4 rounded text-teal-700"
                         />
                         <span>{cat.name_ar}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="form-label mb-1">
+                    صلاحيات تفصيلية إضافية (اختياري)
+                  </label>
+                  <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-300 p-2.5 text-xs sm:grid-cols-2">
+                    {CUSTOM_PERMISSION_OPTIONS.map((opt) => (
+                      <label key={opt.key} className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          name="custom_permissions"
+                          value={opt.key}
+                          className="h-4 w-4 rounded text-teal-700"
+                        />
+                        <span>{opt.label}</span>
                       </label>
                     ))}
                   </div>

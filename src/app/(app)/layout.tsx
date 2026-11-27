@@ -14,6 +14,7 @@ export default async function AuthenticatedLayout({
         fullName: user.fullName,
         email: user.email,
         role: user.role,
+        customPermissions: user.customPermissions,
       }}
     >
       {children}

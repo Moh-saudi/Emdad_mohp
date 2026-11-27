@@ -294,6 +294,10 @@ export async function createUserAction(
   const phone = String(formData.get("phone") || "").trim() || null;
   const nationalId = String(formData.get("national_id") || "").trim() || null;
   const role = String(formData.get("role") || "viewer") as UserRole;
+  const customPermissions = formData
+    .getAll("custom_permissions")
+    .map((v) => String(v).trim())
+    .filter(Boolean);
   const primaryBodyId =
     String(formData.get("technical_body_id") || "").trim() || null;
   const technicalBodyIds = formData
@@ -332,6 +336,7 @@ export async function createUserAction(
     phone,
     national_id: nationalId,
     role,
+    custom_permissions: customPermissions,
     technical_body_id: primaryBodyId || technicalBodyIds[0] || null,
     encrypted_password: encryptForAdmin(password),
   });
@@ -384,6 +389,10 @@ export async function updateUserDetailsAction(
   const technicalBodyId =
     String(formData.get("technical_body_id") || "").trim() || null;
   const newPassword = String(formData.get("new_password") || "").trim();
+  const customPermissions = formData
+    .getAll("custom_permissions")
+    .map((v) => String(v).trim())
+    .filter(Boolean);
 
   if (!fullName) {
     return { error: "الاسم الكامل مطلوب" };
@@ -419,6 +428,7 @@ export async function updateUserDetailsAction(
     phone: string | null;
     national_id: string | null;
     technical_body_id: string | null;
+    custom_permissions: string[];
     role?: UserRole;
     encrypted_password?: string;
   } = {
@@ -426,6 +436,7 @@ export async function updateUserDetailsAction(
     phone,
     national_id: nationalId,
     technical_body_id: technicalBodyId,
+    custom_permissions: customPermissions,
   };
   if (newPassword) {
     updatePayload.encrypted_password = encryptForAdmin(newPassword);

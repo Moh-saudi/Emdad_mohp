@@ -93,7 +93,7 @@ export async function middleware(request: NextRequest) {
   // التحقق من تفعيل الحساب والدور من قاعدة البيانات
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role, is_active")
+    .select("role, custom_permissions, is_active")
     .eq("id", user.id)
     .single();
 
@@ -105,14 +105,21 @@ export async function middleware(request: NextRequest) {
   }
 
   const role = profile.role as UserRole;
+  const customPerms: string[] = Array.isArray(profile.custom_permissions)
+    ? profile.custom_permissions
+    : [];
 
   // حارس المسارات حسب مصفوفة الصلاحيات
   if (pathname.startsWith("/admin")) {
-    const isSupervisorAllowed =
-      role === "supervisor" &&
+    const isSupervisorOrCustomRef =
+      (role === "supervisor" || customPerms.includes("MANAGE_REFERENCE")) &&
       (pathname.startsWith("/admin/technical-bodies") ||
         pathname.startsWith("/admin/categories"));
-    if (role !== "admin" && !isSupervisorAllowed) {
+    const isCustomAudit =
+      customPerms.includes("VIEW_AUDIT_LOG") &&
+      pathname.startsWith("/admin/audit");
+
+    if (role !== "admin" && !isSupervisorOrCustomRef && !isCustomAudit) {
       return NextResponse.redirect(new URL("/", request.url));
     }
   }
@@ -121,7 +128,7 @@ export async function middleware(request: NextRequest) {
     pathname === "/sor/new" ||
     (pathname.startsWith("/sor/") && pathname.endsWith("/edit"))
   ) {
-    if (role !== "finance_entry") {
+    if (role !== "finance_entry" && !customPerms.includes("CREATE_SOR")) {
       return NextResponse.redirect(new URL("/sor", request.url));
     }
   }
@@ -130,19 +137,24 @@ export async function middleware(request: NextRequest) {
     pathname === "/pdn/new" ||
     (pathname.startsWith("/pdn/") && pathname.endsWith("/edit"))
   ) {
-    if (role !== "contracts") {
+    if (role !== "contracts" && !customPerms.includes("CREATE_PDN")) {
       return NextResponse.redirect(new URL("/pdn", request.url));
     }
   }
 
-  if (pathname === "/payments/new" && role !== "contracts") {
+  if (
+    pathname === "/payments/new" &&
+    role !== "contracts" &&
+    !customPerms.includes("CREATE_PAYMENT")
+  ) {
     return NextResponse.redirect(new URL("/payments", request.url));
   }
 
   if (
     pathname.startsWith("/payments/") &&
     pathname.endsWith("/letter") &&
-    !["finance_letters", "contracts", "admin"].includes(role)
+    !["finance_letters", "contracts", "admin"].includes(role) &&
+    !customPerms.includes("ISSUE_LETTER")
   ) {
     return NextResponse.redirect(new URL("/payments", request.url));
   }

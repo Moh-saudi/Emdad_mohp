@@ -216,8 +216,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   // Role-specific dashboard cards
   const role = user.role;
-  const showSorTable = ["admin", "supervisor", "viewer", "finance_entry", "contracts"].includes(role);
-  const showPaymentsTable = ["admin", "supervisor", "viewer", "contracts", "finance_letters"].includes(role);
+  const showSorTable = ["admin", "supervisor", "department_manager", "viewer", "finance_entry", "contracts"].includes(role);
+  const showPaymentsTable = ["admin", "supervisor", "department_manager", "viewer", "contracts", "finance_letters"].includes(role);
 
   // Admin-only: Today's logged-in staff & daily operating rate
   let activeTodayCount = 0;
@@ -433,7 +433,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       </form>
 
       {/* Role-Specific Stat Cards */}
-      {(role === "admin" || role === "supervisor" || role === "viewer") && (
+      {(role === "admin" || role === "supervisor" || role === "department_manager" || role === "viewer") && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard
             title="إجمالي قيمة طلبات الإمداد"

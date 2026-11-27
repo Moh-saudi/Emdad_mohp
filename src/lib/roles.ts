@@ -5,14 +5,16 @@
 export type UserRole =
   | "admin"
   | "supervisor"
+  | "department_manager"
   | "finance_entry"
   | "contracts"
   | "finance_letters"
   | "viewer";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
-  admin: "مدير النظام",
+  admin: "مدير النظام (إشراف كامل)",
   supervisor: "مشرف (الجهات والفئات والمتابعة)",
+  department_manager: "مدير جهة / إدارة (اطلاع ومتابعة)",
   finance_entry: "موظف المالية (إدخال)",
   contracts: "موظف العقود والمشتريات",
   finance_letters: "موظف المالية (خطابات)",
@@ -29,17 +31,12 @@ export const ROLE_ROUTES: Record<UserRole, string[]> = {
     "/admin/technical-bodies",
     "/admin/categories",
   ],
+  department_manager: ["/", "/sor", "/pdn", "/payments"],
   finance_entry: ["/", "/sor"],
   contracts: ["/", "/sor", "/pdn", "/payments"],
   finance_letters: ["/", "/payments"],
   viewer: ["/"],
 };
-
-export function canAccess(role: UserRole | undefined, path: string): boolean {
-  if (!role) return false;
-  const allowed = ROLE_ROUTES[role] || [];
-  return allowed.some((r) => path === r || path.startsWith(r + "/"));
-}
 
 export const PERMISSIONS = {
   CREATE_SOR: ["finance_entry"] as UserRole[],
@@ -60,6 +57,7 @@ export const PERMISSIONS = {
   READ_ALL: [
     "admin",
     "supervisor",
+    "department_manager",
     "finance_entry",
     "contracts",
     "finance_letters",
@@ -67,10 +65,52 @@ export const PERMISSIONS = {
   ] as UserRole[],
 };
 
+export type PermissionKey = keyof typeof PERMISSIONS;
+
+export const CUSTOM_PERMISSION_OPTIONS: {
+  key: PermissionKey;
+  label: string;
+}[] = [
+  { key: "MANAGE_REFERENCE", label: "إضافة وتعديل الجهات الفنية والفئات" },
+  { key: "RETURN_FOR_CORRECTION", label: "إرجاع السجلات للموظف للتصحيح" },
+  { key: "CREATE_SOR", label: "تسجيل وتعديل طلبات أوامر الإمداد (SOR)" },
+  { key: "CREATE_PDN", label: "تسجيل وتعديل أذون التسليم (PDN)" },
+  { key: "CREATE_PAYMENT", label: "إنشاء وترحيل المدفوعات" },
+  { key: "ISSUE_LETTER", label: "إصدار خطابات وزارة المالية" },
+  { key: "VIEW_AUDIT_LOG", label: "الاطلاع على سجل الحركات الرقابي" },
+];
+
 export function can(
   role: UserRole | undefined,
-  permission: keyof typeof PERMISSIONS
+  permission: PermissionKey,
+  customPermissions?: string[] | null
 ): boolean {
   if (!role) return false;
-  return (PERMISSIONS[permission] as UserRole[]).includes(role);
+  if ((PERMISSIONS[permission] as UserRole[]).includes(role)) return true;
+  if (customPermissions && customPermissions.includes(permission)) return true;
+  return false;
+}
+
+export function canAccess(
+  role: UserRole | undefined,
+  path: string,
+  customPermissions?: string[] | null
+): boolean {
+  if (!role) return false;
+  const allowed = ROLE_ROUTES[role] || [];
+  if (allowed.some((r) => path === r || path.startsWith(r + "/"))) return true;
+  if (
+    customPermissions?.includes("MANAGE_REFERENCE") &&
+    (path.startsWith("/admin/technical-bodies") ||
+      path.startsWith("/admin/categories"))
+  ) {
+    return true;
+  }
+  if (
+    customPermissions?.includes("VIEW_AUDIT_LOG") &&
+    path.startsWith("/admin/audit")
+  ) {
+    return true;
+  }
+  return false;
 }
