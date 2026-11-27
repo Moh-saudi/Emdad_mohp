@@ -69,8 +69,9 @@ function buildWhatsAppUrl(params: {
   } else if (digits.startsWith("+")) {
     digits = digits.slice(1);
   }
-  const loginUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/login` : "/login";
+  const siteUrl =
+    process.env.NEXT_PUBLIC_SITE_URL || "https://emdad-pi.vercel.app";
+  const loginUrl = `${siteUrl.replace(/\/$/, "")}/login`;
 
   const message = [
     `مرحباً ${params.fullName}،`,
