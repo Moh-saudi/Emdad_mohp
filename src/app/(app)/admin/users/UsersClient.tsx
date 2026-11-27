@@ -199,7 +199,10 @@ export default function UsersClient({
     });
   };
 
-  const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleEditSubmit = (
+    e: React.FormEvent<HTMLFormElement>,
+    forceWhatsApp = false
+  ) => {
     e.preventDefault();
     if (!viewUser) return;
     setActionError(null);
@@ -207,7 +210,13 @@ export default function UsersClient({
     const fd = new FormData(e.currentTarget);
     const newPwd = String(fd.get("new_password") || "").trim();
     const newFullName = String(fd.get("full_name") || "").trim();
+    const newEmail = String(fd.get("email") || "").trim() || viewUser.email || "";
     const newPhone = String(fd.get("phone") || "").trim() || null;
+
+    if (forceWhatsApp && !newPhone) {
+      setActionError("يرجى إدخال رقم الهاتف أولاً لإرسال رسالة واتساب");
+      return;
+    }
 
     startTransition(async () => {
       const res = await updateUserDetailsAction(viewUser.id, fd);
@@ -216,15 +225,16 @@ export default function UsersClient({
       } else {
         setEditMode(false);
         setEditSuccessMsg("تم حفظ بيانات المستخدم بنجاح");
-        if (newPwd && viewUser.email) {
+        const effectivePwd = newPwd || viewUser.savedPassword || "";
+        if (effectivePwd && newEmail) {
           const creds = {
             fullName: newFullName || viewUser.full_name,
-            email: viewUser.email,
-            password: newPwd,
+            email: newEmail,
+            password: effectivePwd,
             phone: newPhone,
           };
           setLastUpdatedCreds(creds);
-          if (sendWaOnEdit) {
+          if (forceWhatsApp || (newPwd && sendWaOnEdit)) {
             const url = buildWhatsAppUrl(creds);
             if (url) window.open(url, "_blank", "noopener,noreferrer");
           }
@@ -789,23 +799,23 @@ export default function UsersClient({
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => {
-                          if (!editPhone.trim()) {
-                            setActionError("يرجى إدخال رقم الهاتف أولاً لإرسال رسالة واتساب");
-                            return;
+                        disabled={isMutating}
+                        onClick={(e) => {
+                          const form = e.currentTarget.closest("form");
+                          if (form) {
+                            handleEditSubmit(
+                              {
+                                preventDefault: () => {},
+                                currentTarget: form,
+                              } as React.FormEvent<HTMLFormElement>,
+                              true
+                            );
                           }
-                          const url = buildWhatsAppUrl({
-                            phone: editPhone,
-                            fullName: editFullName || viewUser.full_name,
-                            email: viewUser.email || "—",
-                            password: editPassword || "(كلمة المرور الحالية)",
-                          });
-                          if (url) window.open(url, "_blank", "noopener,noreferrer");
                         }}
                         className="btn-success"
                       >
                         <MessageCircle className="h-4 w-4" />
-                        <span>إرسال واتساب</span>
+                        <span>حفظ وإرسال واتساب</span>
                       </button>
                       <button
                         type="button"
@@ -1044,26 +1054,6 @@ export default function UsersClient({
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (!addPhone.trim() || !addEmail.trim() || !passwordVal) {
-                        setActionError("يرجى إدخال البريد ورقم الهاتف وكلمة المرور لإرسال رسالة واتساب");
-                        return;
-                      }
-                      const url = buildWhatsAppUrl({
-                        phone: addPhone,
-                        fullName: addFullName || "الموظف",
-                        email: addEmail,
-                        password: passwordVal,
-                      });
-                      if (url) window.open(url, "_blank", "noopener,noreferrer");
-                    }}
-                    className="btn-success"
-                  >
-                    <MessageCircle className="h-4 w-4" />
-                    <span>إرسال واتساب</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={() => setModalOpen(false)}
                     className="btn-secondary"
                   >
@@ -1072,17 +1062,6 @@ export default function UsersClient({
                   <button
                     type="submit"
                     disabled={isPending}
-                    onClick={() => {
-                      if (sendWaOnAdd && addPhone && addEmail && passwordVal) {
-                        const url = buildWhatsAppUrl({
-                          phone: addPhone,
-                          fullName: addFullName || "الموظف",
-                          email: addEmail,
-                          password: passwordVal,
-                        });
-                        if (url) window.open(url, "_blank", "noopener,noreferrer");
-                      }
-                    }}
                     className="btn-primary"
                   >
                     {isPending ? "جاري الإنشاء..." : "إنشاء الحساب"}
