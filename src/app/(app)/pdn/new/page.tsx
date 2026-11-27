@@ -1,0 +1,76 @@
+import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/auth-server";
+import { filterTreeWithAncestors, getExpandedUserScope } from "@/lib/scoping";
+import PdnForm from "@/components/PdnForm";
+import { createPdnAction } from "../actions";
+
+export default async function NewPdnPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sor_id?: string }>;
+}) {
+  const user = await requirePagePermission("CREATE_PDN");
+  const { sor_id } = await searchParams;
+  const supabase = await createClient();
+
+  const [{ data: sors }, { data: technicalBodies }, { data: categories }] =
+    await Promise.all([
+      supabase
+        .from("sor_summary")
+        .select(
+          "id, sor_number, technical_body_id, remaining_amount, category_id"
+        )
+        .gt("remaining_amount", 0)
+        .order("sor_number"),
+      supabase
+        .from("technical_bodies")
+        .select("id, parent_id")
+        .order("name_ar"),
+      supabase
+        .from("categories")
+        .select("id, parent_id, code, name_ar, is_active")
+        .order("name_ar"),
+    ]);
+
+  const allCats = categories || [];
+  const scope = getExpandedUserScope(
+    user.assignedTechnicalBodyIds,
+    user.assignedCategoryIds,
+    technicalBodies || [],
+    allCats
+  );
+
+  const scopedSors = (sors || []).filter((s) => {
+    if (scope.hasBodyScope && !scope.allowedBodyIds.has(s.technical_body_id)) {
+      return false;
+    }
+    if (scope.hasCategoryScope && !scope.allowedCategoryIds.has(s.category_id)) {
+      return false;
+    }
+    return true;
+  });
+
+  const scopedCats = scope.hasCategoryScope
+    ? filterTreeWithAncestors(allCats, scope.allowedCategoryIds)
+    : allCats;
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">تسجيل إذن تسليم مسعّر جديد</h1>
+        <p className="text-sm text-slate-500">
+          ربط إذن التسليم بطلب أمر إمداد وتحديد تاريخ أمر التوريد
+        </p>
+      </div>
+
+      <PdnForm
+        action={createPdnAction}
+        sors={scopedSors}
+        categories={scopedCats}
+        defaultSorId={sor_id}
+        submitLabel="حفظ إذن التسليم"
+        cancelHref="/pdn"
+      />
+    </div>
+  );
+}

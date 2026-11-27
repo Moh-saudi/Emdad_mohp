@@ -1,0 +1,1056 @@
+"use client";
+
+import { useActionState, useMemo, useState, useTransition } from "react";
+import {
+  UserPlus,
+  Search,
+  Zap,
+  X,
+  SlidersHorizontal,
+  Pencil,
+  MessageCircle,
+  Eye,
+} from "lucide-react";
+import {
+  createUserAction,
+  toggleUserActiveAction,
+  updateUserDetailsAction,
+  updateUserRoleAction,
+  updateUserScopeAction,
+} from "../actions";
+import { ROLE_LABELS, type UserRole } from "@/lib/roles";
+import {
+  TECHNICAL_BODY_LEVEL_LABELS,
+  type TechnicalBodyLevel,
+} from "@/lib/org-levels";
+
+interface UserRow {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  national_id: string | null;
+  role: UserRole;
+  technical_body_id: string | null;
+  is_active: boolean;
+  created_at?: string;
+}
+
+interface TechnicalBody {
+  id: string;
+  name_ar: string;
+  body_level: TechnicalBodyLevel;
+}
+
+interface CategoryItem {
+  id: string;
+  name_ar: string;
+}
+
+function generateStrongPassword(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
+  let pwd = "";
+  for (let i = 0; i < 12; i++) {
+    pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return pwd;
+}
+
+function buildWhatsAppUrl(params: {
+  phone: string | null;
+  fullName: string;
+  email: string;
+  password: string;
+}): string | null {
+  if (!params.phone) return null;
+  let digits = params.phone.replace(/[^\d+]/g, "");
+  if (digits.startsWith("01")) {
+    digits = "2" + digits;
+  } else if (digits.startsWith("+")) {
+    digits = digits.slice(1);
+  }
+  const loginUrl =
+    typeof window !== "undefined" ? `${window.location.origin}/login` : "/login";
+
+  const message = [
+    `مرحباً ${params.fullName}،`,
+    `تم إعداد بيانات دخولك على المنظومة الموازية لمتابعة طلبات الإمداد (إمداد) — وزارة الصحة والسكان:`,
+    `رابط الدخول: ${loginUrl}`,
+    `البريد الإلكتروني: ${params.email}`,
+    `كلمة المرور: ${params.password}`,
+    `يرجى الحفاظ على سرية بيانات الدخول.`,
+  ].join("\n");
+
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
+}
+
+export default function UsersClient({
+  users,
+  technicalBodies,
+  categories,
+  bodiesByUser,
+  catsByUser,
+  currentUserId,
+}: {
+  users: UserRow[];
+  technicalBodies: TechnicalBody[];
+  categories: CategoryItem[];
+  bodiesByUser: Record<string, string[]>;
+  catsByUser: Record<string, string[]>;
+  currentUserId: string;
+}) {
+  const [state, formAction, isPending] = useActionState(createUserAction, {
+    error: null,
+  });
+  const [modalOpen, setModalOpen] = useState(false);
+  const [addFullName, setAddFullName] = useState("");
+  const [addEmail, setAddEmail] = useState("");
+  const [addPhone, setAddPhone] = useState("");
+  const [sendWaOnAdd, setSendWaOnAdd] = useState(true);
+
+  const [viewUser, setViewUser] = useState<UserRow | null>(null);
+  const [editMode, setEditMode] = useState(false);
+  const [editFullName, setEditFullName] = useState("");
+  const [editPhone, setEditPhone] = useState("");
+  const [editPassword, setEditPassword] = useState("");
+  const [sendWaOnEdit, setSendWaOnEdit] = useState(true);
+  const [editSuccessMsg, setEditSuccessMsg] = useState<string | null>(null);
+  const [lastUpdatedCreds, setLastUpdatedCreds] = useState<{
+    fullName: string;
+    email: string;
+    password: string;
+    phone: string | null;
+  } | null>(null);
+
+  const [scopeUser, setScopeUser] = useState<UserRow | null>(null);
+  const [selectedScopeBodies, setSelectedScopeBodies] = useState<string[]>([]);
+  const [selectedScopeCats, setSelectedScopeCats] = useState<string[]>([]);
+  const [passwordVal, setPasswordVal] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isMutating, startTransition] = useTransition();
+
+  const bodyMap = new Map(technicalBodies.map((b) => [b.id, b.name_ar]));
+  const catMap = new Map(categories.map((c) => [c.id, c.name_ar]));
+
+  const filteredUsers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return users.filter((u) => {
+      if (statusFilter === "active" && !u.is_active) return false;
+      if (statusFilter === "inactive" && u.is_active) return false;
+      if (!q) return true;
+      return (
+        u.full_name.toLowerCase().includes(q) ||
+        (u.email || "").toLowerCase().includes(q) ||
+        (u.phone || "").includes(q) ||
+        (u.national_id || "").includes(q)
+      );
+    });
+  }, [users, searchQuery, statusFilter]);
+
+  const handleRoleChange = (userId: string, role: UserRole) => {
+    setActionError(null);
+    startTransition(async () => {
+      const res = await updateUserRoleAction(userId, role);
+      if (res.error) setActionError(res.error);
+    });
+  };
+
+  const handleToggleActive = (userId: string, currentActive: boolean) => {
+    setActionError(null);
+    startTransition(async () => {
+      const res = await toggleUserActiveAction(userId, !currentActive);
+      if (res.error) setActionError(res.error);
+    });
+  };
+
+  const openScopeModal = (u: UserRow) => {
+    const initialBodies =
+      bodiesByUser[u.id] || (u.technical_body_id ? [u.technical_body_id] : []);
+    const initialCats = catsByUser[u.id] || [];
+    setSelectedScopeBodies(initialBodies);
+    setSelectedScopeCats(initialCats);
+    setScopeUser(u);
+  };
+
+  const handleSaveScope = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!scopeUser) return;
+    setActionError(null);
+    startTransition(async () => {
+      const res = await updateUserScopeAction(
+        scopeUser.id,
+        selectedScopeBodies,
+        selectedScopeCats
+      );
+      if (res.error) setActionError(res.error);
+      else setScopeUser(null);
+    });
+  };
+
+  const handleEditSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!viewUser) return;
+    setActionError(null);
+    setEditSuccessMsg(null);
+    const fd = new FormData(e.currentTarget);
+    const newPwd = String(fd.get("new_password") || "").trim();
+    const newFullName = String(fd.get("full_name") || "").trim();
+    const newPhone = String(fd.get("phone") || "").trim() || null;
+
+    startTransition(async () => {
+      const res = await updateUserDetailsAction(viewUser.id, fd);
+      if (res.error) {
+        setActionError(res.error);
+      } else {
+        setEditMode(false);
+        setEditSuccessMsg("تم حفظ بيانات المستخدم بنجاح");
+        if (newPwd && viewUser.email) {
+          const creds = {
+            fullName: newFullName || viewUser.full_name,
+            email: viewUser.email,
+            password: newPwd,
+            phone: newPhone,
+          };
+          setLastUpdatedCreds(creds);
+          if (sendWaOnEdit) {
+            const url = buildWhatsAppUrl(creds);
+            if (url) window.open(url, "_blank", "noopener,noreferrer");
+          }
+        }
+        setEditPassword("");
+      }
+    });
+  };
+
+  const toggleItem = (list: string[], setList: (v: string[]) => void, id: string) => {
+    setList(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  };
+
+  const createdWaUrl = state.createdCredentials
+    ? buildWhatsAppUrl(state.createdCredentials)
+    : null;
+
+  const updatedWaUrl = lastUpdatedCreds
+    ? buildWhatsAppUrl(lastUpdatedCreds)
+    : null;
+
+  return (
+    <div className="space-y-6">
+      {/* Search, Filter & Add Button Bar */}
+      <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex flex-1 flex-wrap items-center gap-3">
+          <div className="relative min-w-[240px] flex-1">
+            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ابحث بالاسم، البريد، رقم الهاتف، أو الرقم القومي..."
+              style={{ paddingRight: "2.25rem" }}
+              className="input-field"
+            />
+          </div>
+
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as "all" | "active" | "inactive")
+            }
+            className="input-field w-auto min-w-[160px]"
+          >
+            <option value="all">كافة الحالات (نشط / معطل)</option>
+            <option value="active">نشط فقط</option>
+            <option value="inactive">معطل فقط</option>
+          </select>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setPasswordVal(generateStrongPassword());
+            setModalOpen(true);
+          }}
+          className="btn-primary"
+        >
+          <UserPlus className="h-4 w-4" />
+          <span>إضافة مستخدم وصلاحية جديدة</span>
+        </button>
+      </div>
+
+      {state.createdCredentials && (
+        <div className="alert-success flex-wrap items-center justify-between">
+          <div>
+            تم إنشاء حساب <strong>{state.createdCredentials.fullName}</strong> بنجاح (
+            <span dir="ltr">{state.createdCredentials.email}</span>).
+          </div>
+          {createdWaUrl && (
+            <a
+              href={createdWaUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-success btn-sm"
+            >
+              <MessageCircle className="h-4 w-4" />
+              <span>إرسال بيانات الدخول عبر واتساب</span>
+            </a>
+          )}
+        </div>
+      )}
+
+      {actionError && <div className="alert-error">{actionError}</div>}
+
+      {/* Users Table */}
+      <div className="table-wrapper">
+        <table className="table-custom">
+          <thead>
+            <tr>
+              <th>المستخدم (اضغط للعرض والتعديل)</th>
+              <th>رقم الهاتف</th>
+              <th>التبعية الإدارية</th>
+              <th>نطاق الجهات والفئات</th>
+              <th>الدور والصلاحية</th>
+              <th>الحالة</th>
+              <th>إجراءات</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredUsers.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="text-center text-slate-500">
+                  لا يوجد مستخدمون مطابقون
+                </td>
+              </tr>
+            ) : (
+              filteredUsers.map((u) => {
+                const isSelf = u.id === currentUserId;
+                const uBodies =
+                  bodiesByUser[u.id] ||
+                  (u.technical_body_id ? [u.technical_body_id] : []);
+                const uCats = catsByUser[u.id] || [];
+
+                return (
+                  <tr key={u.id}>
+                    <td>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViewUser(u);
+                          setEditMode(false);
+                          setEditSuccessMsg(null);
+                          setLastUpdatedCreds(null);
+                        }}
+                        className="text-right font-bold text-teal-800 hover:underline"
+                      >
+                        {u.full_name}
+                        {isSelf && (
+                          <span className="mr-2 text-xs text-slate-500">(أنت)</span>
+                        )}
+                      </button>
+                      {u.email && (
+                        <div className="text-xs text-slate-500" dir="ltr">
+                          {u.email}
+                        </div>
+                      )}
+                    </td>
+                    <td dir="ltr" className="text-right font-mono text-xs">
+                      {u.phone || "—"}
+                    </td>
+                    <td className="font-semibold text-slate-800">
+                      {u.technical_body_id
+                        ? bodyMap.get(u.technical_body_id) || "—"
+                        : "—"}
+                    </td>
+                    <td>
+                      <div className="space-y-1 text-xs">
+                        <div>
+                          <span className="text-slate-500">الجهات: </span>
+                          {uBodies.length === 0 ? (
+                            <span className="font-semibold text-teal-700">الكل</span>
+                          ) : (
+                            <span className="font-semibold text-slate-800">
+                              {uBodies
+                                .map((id) => bodyMap.get(id))
+                                .filter(Boolean)
+                                .join("، ")}
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-slate-500">الفئات: </span>
+                          {uCats.length === 0 ? (
+                            <span className="font-semibold text-teal-700">الكل</span>
+                          ) : (
+                            <span className="font-semibold text-slate-800">
+                              {uCats
+                                .map((id) => catMap.get(id))
+                                .filter(Boolean)
+                                .join("، ")}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <select
+                        value={u.role}
+                        disabled={isSelf || isMutating}
+                        onChange={(e) =>
+                          handleRoleChange(u.id, e.target.value as UserRole)
+                        }
+                        className="input-field max-w-[200px] py-1 text-xs"
+                      >
+                        {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                          <option key={r} value={r}>
+                            {ROLE_LABELS[r]}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          u.is_active
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        {u.is_active ? "نشط" : "معطل"}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setViewUser(u);
+                            setEditMode(false);
+                            setEditSuccessMsg(null);
+                            setLastUpdatedCreds(null);
+                          }}
+                          className="btn-secondary btn-sm"
+                          title="عرض وتعديل البيانات"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>عرض</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openScopeModal(u)}
+                          className="btn-secondary btn-sm"
+                        >
+                          <SlidersHorizontal className="h-3.5 w-3.5" />
+                          <span>التسكين</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSelf || isMutating}
+                          onClick={() => handleToggleActive(u.id, u.is_active)}
+                          className="btn-secondary btn-sm"
+                        >
+                          {u.is_active ? "تعطيل" : "تفعيل"}
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {/* View / Edit User Modal */}
+      {viewUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
+          <div className="my-8 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <div className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <span>
+                  {editMode
+                    ? `تعديل بيانات: ${viewUser.full_name}`
+                    : `ملف الموظف: ${viewUser.full_name}`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewUser(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              {editSuccessMsg && (
+                <div className="alert-success flex-wrap items-center justify-between">
+                  <span>{editSuccessMsg}</span>
+                  {updatedWaUrl && (
+                    <a
+                      href={updatedWaUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn-success btn-sm"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      <span>إرسال كلمة المرور الجديدة عبر واتساب</span>
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {!editMode ? (
+                <div className="space-y-5">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
+                    <div>
+                      <div className="text-xs text-slate-500">الاسم الكامل</div>
+                      <div className="mt-0.5 font-bold text-slate-900">
+                        {viewUser.full_name}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500">البريد الإلكتروني</div>
+                      <div className="mt-0.5 font-mono text-xs" dir="ltr">
+                        {viewUser.email || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500">رقم الهاتف</div>
+                      <div className="mt-0.5 font-mono text-xs" dir="ltr">
+                        {viewUser.phone || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500">الرقم القومي</div>
+                      <div className="mt-0.5 font-mono text-xs" dir="ltr">
+                        {viewUser.national_id || "—"}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500">الدور والصلاحية</div>
+                      <div className="mt-0.5 font-semibold text-teal-800">
+                        {ROLE_LABELS[viewUser.role]}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500">
+                        التبعية الإدارية (الإدارة التابع لها)
+                      </div>
+                      <div className="mt-0.5 font-semibold text-slate-900">
+                        {viewUser.technical_body_id
+                          ? bodyMap.get(viewUser.technical_body_id) || "—"
+                          : "غير محدد"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => setViewUser(null)}
+                      className="btn-secondary"
+                    >
+                      إغلاق
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditMode(true);
+                        setEditFullName(viewUser.full_name);
+                        setEditPhone(viewUser.phone || "");
+                        setEditPassword("");
+                      }}
+                      className="btn-primary"
+                    >
+                      <Pencil className="h-4 w-4" />
+                      <span>تعديل البيانات / تغيير كلمة المرور</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleEditSubmit} className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="form-label form-label-required mb-1">
+                        الاسم الكامل
+                      </label>
+                      <input
+                        name="full_name"
+                        type="text"
+                        required
+                        value={editFullName}
+                        onChange={(e) => setEditFullName(e.target.value)}
+                        className="input-field"
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label mb-1">رقم الهاتف</label>
+                      <input
+                        name="phone"
+                        type="tel"
+                        dir="ltr"
+                        value={editPhone}
+                        onChange={(e) => setEditPhone(e.target.value)}
+                        className="input-field text-left font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label mb-1">
+                        الرقم القومي (14 رقماً)
+                      </label>
+                      <input
+                        name="national_id"
+                        type="text"
+                        maxLength={14}
+                        pattern="\d{14}"
+                        dir="ltr"
+                        defaultValue={viewUser.national_id || ""}
+                        className="input-field text-left font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label mb-1">
+                        التبعية الإدارية (الإدارة التابع لها)
+                      </label>
+                      <select
+                        name="technical_body_id"
+                        defaultValue={viewUser.technical_body_id || ""}
+                        className="input-field"
+                      >
+                        <option value="">— غير محدد —</option>
+                        {technicalBodies.map((tb) => (
+                          <option key={tb.id} value={tb.id}>
+                            [{TECHNICAL_BODY_LEVEL_LABELS[tb.body_level]}]{" "}
+                            {tb.name_ar}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="form-label mb-1">الدور والصلاحية</label>
+                      <select
+                        name="role"
+                        defaultValue={viewUser.role}
+                        disabled={viewUser.id === currentUserId}
+                        className="input-field"
+                      >
+                        {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                          <option key={r} value={r}>
+                            {ROLE_LABELS[r]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <label className="form-label">
+                          كلمة مرور جديدة (اتركه فارغاً للإبقاء)
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setEditPassword(generateStrongPassword())}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-teal-700"
+                        >
+                          <Zap className="h-3.5 w-3.5" />
+                          <span>توليد</span>
+                        </button>
+                      </div>
+                      <input
+                        name="new_password"
+                        type="text"
+                        dir="ltr"
+                        minLength={8}
+                        value={editPassword}
+                        onChange={(e) => setEditPassword(e.target.value)}
+                        placeholder="اختياري (8 أحرف فأكثر)"
+                        className="input-field text-left font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                    <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={sendWaOnEdit}
+                        onChange={(e) => setSendWaOnEdit(e.target.checked)}
+                        className="h-4 w-4 rounded text-teal-700"
+                      />
+                      <span>إرسال بيانات الدخول عبر واتساب عند تغيير كلمة المرور</span>
+                    </label>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!editPhone.trim()) {
+                            setActionError("يرجى إدخال رقم الهاتف أولاً لإرسال رسالة واتساب");
+                            return;
+                          }
+                          const url = buildWhatsAppUrl({
+                            phone: editPhone,
+                            fullName: editFullName || viewUser.full_name,
+                            email: viewUser.email || "—",
+                            password: editPassword || "(كلمة المرور الحالية)",
+                          });
+                          if (url) window.open(url, "_blank", "noopener,noreferrer");
+                        }}
+                        className="btn-success"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        <span>إرسال واتساب</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditMode(false)}
+                        className="btn-secondary"
+                      >
+                        إلغاء
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isMutating}
+                        className="btn-primary"
+                      >
+                        {isMutating ? "جاري الحفظ..." : "حفظ التعديلات"}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add User Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
+          <div className="my-8 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+              <div className="flex items-center gap-2 text-base font-bold text-slate-900">
+                <UserPlus className="h-5 w-5 text-teal-700" />
+                <span>إضافة مستخدم جديد</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form action={formAction} className="space-y-4 p-6">
+              {state.error && (
+                <div className="alert-error" role="alert">
+                  {state.error}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="form-label form-label-required mb-1">
+                    الاسم الكامل
+                  </label>
+                  <input
+                    name="full_name"
+                    type="text"
+                    required
+                    value={addFullName}
+                    onChange={(e) => setAddFullName(e.target.value)}
+                    placeholder="د. محمد أحمد علي"
+                    className="input-field"
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label form-label-required mb-1">
+                    البريد الإلكتروني
+                  </label>
+                  <input
+                    name="email"
+                    type="email"
+                    required
+                    dir="ltr"
+                    value={addEmail}
+                    onChange={(e) => setAddEmail(e.target.value)}
+                    placeholder="name@mohp.gov.eg"
+                    className="input-field text-left"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="form-label form-label-required">
+                      كلمة المرور الأولية
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setPasswordVal(generateStrongPassword())}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-teal-700 hover:text-teal-800"
+                    >
+                      <Zap className="h-3.5 w-3.5" />
+                      <span>توليد تلقائي</span>
+                    </button>
+                  </div>
+                  <input
+                    name="password"
+                    type="text"
+                    required
+                    minLength={8}
+                    dir="ltr"
+                    value={passwordVal}
+                    onChange={(e) => setPasswordVal(e.target.value)}
+                    className="input-field text-left font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label form-label-required mb-1">
+                    الدور والصلاحية
+                  </label>
+                  <select name="role" required defaultValue="viewer" className="input-field">
+                    {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABELS[r]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label mb-1">
+                    التبعية الإدارية (الإدارة التابع لها)
+                  </label>
+                  <select name="technical_body_id" className="input-field">
+                    <option value="">— اختر الإدارة —</option>
+                    {technicalBodies.map((tb) => (
+                      <option key={tb.id} value={tb.id}>
+                        [{TECHNICAL_BODY_LEVEL_LABELS[tb.body_level]}]{" "}
+                        {tb.name_ar}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="form-label form-label-required mb-1">
+                    رقم الهاتف (للواتساب)
+                  </label>
+                  <input
+                    name="phone"
+                    type="tel"
+                    required
+                    dir="ltr"
+                    value={addPhone}
+                    onChange={(e) => setAddPhone(e.target.value)}
+                    placeholder="01XXXXXXXXX"
+                    className="input-field text-left font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label mb-1">الرقم القومي (14 رقماً)</label>
+                  <input
+                    name="national_id"
+                    type="text"
+                    maxLength={14}
+                    pattern="\d{14}"
+                    dir="ltr"
+                    placeholder="2XXXXXXXXXXXXX"
+                    className="input-field text-left font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="form-label mb-1">
+                    تسكين الجهات الفنية (اختياري — اتركه فارغاً للكل)
+                  </label>
+                  <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-300 p-2.5 text-xs">
+                    {technicalBodies.map((tb) => (
+                      <label key={tb.id} className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          name="technical_body_ids"
+                          value={tb.id}
+                          className="h-4 w-4 rounded text-teal-700"
+                        />
+                        <span>
+                          [{TECHNICAL_BODY_LEVEL_LABELS[tb.body_level]}] {tb.name_ar}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="form-label mb-1">
+                    تسكين فئات الأصناف (اختياري — اتركه فارغاً للكل)
+                  </label>
+                  <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-300 p-2.5 text-xs">
+                    {categories.map((cat) => (
+                      <label key={cat.id} className="flex cursor-pointer items-center gap-2">
+                        <input
+                          type="checkbox"
+                          name="category_ids"
+                          value={cat.id}
+                          className="h-4 w-4 rounded text-teal-700"
+                        />
+                        <span>{cat.name_ar}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={sendWaOnAdd}
+                    onChange={(e) => setSendWaOnAdd(e.target.checked)}
+                    className="h-4 w-4 rounded text-teal-700"
+                  />
+                  <span>إرسال واتساب فور الحفظ</span>
+                </label>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!addPhone.trim() || !addEmail.trim() || !passwordVal) {
+                        setActionError("يرجى إدخال البريد ورقم الهاتف وكلمة المرور لإرسال رسالة واتساب");
+                        return;
+                      }
+                      const url = buildWhatsAppUrl({
+                        phone: addPhone,
+                        fullName: addFullName || "الموظف",
+                        email: addEmail,
+                        password: passwordVal,
+                      });
+                      if (url) window.open(url, "_blank", "noopener,noreferrer");
+                    }}
+                    className="btn-success"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    <span>إرسال واتساب</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="btn-secondary"
+                  >
+                    إلغاء
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    onClick={() => {
+                      if (sendWaOnAdd && addPhone && addEmail && passwordVal) {
+                        const url = buildWhatsAppUrl({
+                          phone: addPhone,
+                          fullName: addFullName || "الموظف",
+                          email: addEmail,
+                          password: passwordVal,
+                        });
+                        if (url) window.open(url, "_blank", "noopener,noreferrer");
+                      }
+                    }}
+                    className="btn-primary"
+                  >
+                    {isPending ? "جاري الإنشاء..." : "إنشاء الحساب"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Edit Scope Modal */}
+      {scopeUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+          <form
+            onSubmit={handleSaveScope}
+            className="w-full max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  تسكين الجهات والفئات: {scopeUser.full_name}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  ترك القائمة فارغة يمنح المستخدم صلاحية الاطلاع على جميع الجهات أو الفئات
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setScopeUser(null)}
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <div className="form-label mb-1.5">الجهات الفنية المسكّن عليها</div>
+                <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-slate-300 p-3 text-xs">
+                  {technicalBodies.map((tb) => (
+                    <label key={tb.id} className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedScopeBodies.includes(tb.id)}
+                        onChange={() =>
+                          toggleItem(selectedScopeBodies, setSelectedScopeBodies, tb.id)
+                        }
+                        className="h-4 w-4 rounded text-teal-700"
+                      />
+                      <span>
+                        [{TECHNICAL_BODY_LEVEL_LABELS[tb.body_level]}] {tb.name_ar}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div className="form-label mb-1.5">فئات الأصناف المسكّن عليها</div>
+                <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-slate-300 p-3 text-xs">
+                  {categories.map((cat) => (
+                    <label key={cat.id} className="flex cursor-pointer items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedScopeCats.includes(cat.id)}
+                        onChange={() =>
+                          toggleItem(selectedScopeCats, setSelectedScopeCats, cat.id)
+                        }
+                        className="h-4 w-4 rounded text-teal-700"
+                      />
+                      <span>{cat.name_ar}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setScopeUser(null)}
+                className="btn-secondary"
+              >
+                إلغاء
+              </button>
+              <button type="submit" disabled={isMutating} className="btn-primary">
+                {isMutating ? "جاري الحفظ..." : "حفظ التسكين"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

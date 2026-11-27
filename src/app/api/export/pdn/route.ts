@@ -1,0 +1,112 @@
+import { NextRequest, NextResponse } from "next/server";
+import * as XLSX from "xlsx";
+import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth-server";
+
+const STATUS_AR: Record<string, string> = {
+  unpaid: "غير مدفوع",
+  in_payment: "قيد السداد",
+  paid: "مدفوع",
+};
+
+export async function GET(request: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+  }
+
+  const sp = request.nextUrl.searchParams;
+  const supabase = await createClient();
+
+  const [{ data: bodies }, { data: cats }, { data: sors }, { data: payments }] =
+    await Promise.all([
+      supabase.from("technical_bodies").select("id, name_ar"),
+      supabase.from("categories").select("id, name_ar"),
+      supabase
+        .from("supply_order_requests")
+        .select("id, sor_number, technical_body_id"),
+      supabase.from("payments").select("id, payment_number"),
+    ]);
+
+  const bodyMap = new Map((bodies || []).map((b) => [b.id, b.name_ar]));
+  const catMap = new Map((cats || []).map((c) => [c.id, c.name_ar]));
+  const sorMap = new Map((sors || []).map((s) => [s.id, s]));
+  const payMap = new Map((payments || []).map((p) => [p.id, p.payment_number]));
+
+  const status = sp.get("status");
+  const tbId = sp.get("technical_body_id");
+  const supplier = sp.get("supplier");
+  const sorNumber = sp.get("sor_number");
+  const fromDate = sp.get("from_date");
+  const toDate = sp.get("to_date");
+
+  let matchingSorIds: string[] | null = null;
+  if (tbId || sorNumber) {
+    matchingSorIds = (sors || [])
+      .filter((s) => {
+        if (tbId && s.technical_body_id !== tbId) return false;
+        if (
+          sorNumber &&
+          !s.sor_number.toLowerCase().includes(sorNumber.trim().toLowerCase())
+        )
+          return false;
+        return true;
+      })
+      .map((s) => s.id);
+  }
+
+  let query = supabase
+    .from("priced_delivery_notes")
+    .select("*")
+    .order("supply_order_date", { ascending: true });
+
+  if (status) query = query.eq("status", status as any);
+  if (supplier) query = query.ilike("supplier_name", `%${supplier.trim()}%`);
+  if (fromDate) query = query.gte("supply_order_date", fromDate);
+  if (toDate) query = query.lte("supply_order_date", toDate);
+  if (matchingSorIds !== null) {
+    if (matchingSorIds.length === 0) {
+      query = query.eq("id", "00000000-0000-0000-0000-000000000000");
+    } else {
+      query = query.in("sor_id", matchingSorIds);
+    }
+  }
+
+  const { data: rows } = await query;
+
+  const sheetData = (rows || []).map((r) => {
+    const sor = sorMap.get(r.sor_id);
+    return {
+      "رقم الإذن": r.pdn_number,
+      "تاريخ الإذن": r.pdn_date,
+      "المورد": r.supplier_name,
+      "رقم الطلب (SOR)": sor?.sor_number || "",
+      "الجهة الفنية": sor ? bodyMap.get(sor.technical_body_id) || "" : "",
+      "الفئة": catMap.get(r.category_id) || "",
+      "تاريخ أمر التوريد": r.supply_order_date,
+      "القيمة": Number(r.amount),
+      "الحالة": STATUS_AR[r.status] || r.status,
+      "رقم المدفوعة": r.payment_id ? payMap.get(r.payment_id) || "" : "",
+    };
+  });
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.json_to_sheet(sheetData);
+  ws["!views"] = [{ RTL: true }];
+  XLSX.utils.book_append_sheet(wb, ws, "أذون التسليم");
+
+  const buffer = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
+
+  await supabase.rpc("log_event", {
+    p_action: "EXPORT",
+    p_details: { entity: "pdn", count: sheetData.length },
+  });
+
+  return new NextResponse(buffer, {
+    headers: {
+      "Content-Type":
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": 'attachment; filename="emdad-pdn.xlsx"',
+    },
+  });
+}

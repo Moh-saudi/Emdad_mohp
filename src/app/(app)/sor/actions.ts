@@ -1,0 +1,142 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { requireActionPermission } from "@/lib/auth-server";
+import { parseSupabaseError } from "@/lib/errors";
+
+export interface SorFormState {
+  error: string | null;
+}
+
+export async function createSorAction(
+  _prevState: SorFormState,
+  formData: FormData
+): Promise<SorFormState> {
+  let user;
+  try {
+    user = await requireActionPermission("CREATE_SOR");
+  } catch (e: any) {
+    return { error: parseSupabaseError(e) };
+  }
+
+  const sorNumber = String(formData.get("sor_number") || "").trim();
+  const technicalBodyId = String(formData.get("technical_body_id") || "").trim();
+  const categoryId = String(formData.get("category_id") || "").trim();
+  const totalAmount = parseFloat(String(formData.get("total_amount") || "0"));
+  const requestDate = String(formData.get("request_date") || "").trim();
+  const approvedByName = String(formData.get("approved_by_name") || "").trim();
+  const notes = String(formData.get("notes") || "").trim() || null;
+
+  if (!sorNumber || !technicalBodyId || !categoryId || !requestDate || !approvedByName) {
+    return { error: "يرجى استكمال جميع الحقول المطلوبة" };
+  }
+
+  if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+    return { error: "المبلغ الإجمالي يجب أن يكون أكبر من صفر" };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("supply_order_requests")
+    .insert({
+      sor_number: sorNumber,
+      technical_body_id: technicalBodyId,
+      category_id: categoryId,
+      total_amount: Number(totalAmount.toFixed(2)),
+      request_date: requestDate,
+      approved_by_name: approvedByName,
+      notes,
+      registered_by: user.id,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    return { error: parseSupabaseError(error) };
+  }
+
+  revalidatePath("/sor");
+  revalidatePath("/");
+  redirect(`/sor/${data.id}`);
+}
+
+export async function updateSorAction(
+  sorId: string,
+  _prevState: SorFormState,
+  formData: FormData
+): Promise<SorFormState> {
+  let user;
+  try {
+    user = await requireActionPermission("EDIT_SOR");
+  } catch (e: any) {
+    return { error: parseSupabaseError(e) };
+  }
+
+  const sorNumber = String(formData.get("sor_number") || "").trim();
+  const technicalBodyId = String(formData.get("technical_body_id") || "").trim();
+  const categoryId = String(formData.get("category_id") || "").trim();
+  const totalAmount = parseFloat(String(formData.get("total_amount") || "0"));
+  const requestDate = String(formData.get("request_date") || "").trim();
+  const approvedByName = String(formData.get("approved_by_name") || "").trim();
+  const notes = String(formData.get("notes") || "").trim() || null;
+
+  if (!sorNumber || !technicalBodyId || !categoryId || !requestDate || !approvedByName) {
+    return { error: "يرجى استكمال جميع الحقول المطلوبة" };
+  }
+
+  if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
+    return { error: "المبلغ الإجمالي يجب أن يكون أكبر من صفر" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("supply_order_requests")
+    .update({
+      sor_number: sorNumber,
+      technical_body_id: technicalBodyId,
+      category_id: categoryId,
+      total_amount: Number(totalAmount.toFixed(2)),
+      request_date: requestDate,
+      approved_by_name: approvedByName,
+      notes,
+      is_returned: false,
+      updated_by: user.id,
+    })
+    .eq("id", sorId);
+
+  if (error) {
+    return { error: parseSupabaseError(error) };
+  }
+
+  revalidatePath("/sor");
+  revalidatePath(`/sor/${sorId}`);
+  revalidatePath("/");
+  redirect(`/sor/${sorId}`);
+}
+
+export async function returnSorAction(
+  sorId: string,
+  reason: string
+): Promise<{ error: string | null }> {
+  try {
+    await requireActionPermission("MANAGE_REFERENCE");
+  } catch (e: any) {
+    return { error: parseSupabaseError(e) };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("return_sor_for_correction", {
+    p_sor_id: sorId,
+    p_reason: reason,
+  });
+
+  if (error) {
+    return { error: parseSupabaseError(error) };
+  }
+
+  revalidatePath("/sor");
+  revalidatePath(`/sor/${sorId}`);
+  return { error: null };
+}

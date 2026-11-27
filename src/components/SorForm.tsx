@@ -1,0 +1,148 @@
+"use client";
+
+import { useActionState } from "react";
+import Link from "next/link";
+import CascadingCategorySelect, {
+  type CategoryNode,
+} from "@/components/CascadingCategorySelect";
+import CascadingTechnicalBodySelect, {
+  type TechnicalBodyNode,
+} from "@/components/CascadingTechnicalBodySelect";
+import type { SorFormState } from "@/app/(app)/sor/actions";
+
+interface SorFormProps {
+  action: (prevState: SorFormState, formData: FormData) => Promise<SorFormState>;
+  technicalBodies: TechnicalBodyNode[];
+  categories: CategoryNode[];
+  initialData?: {
+    id: string;
+    sor_number: string;
+    technical_body_id: string;
+    category_id: string;
+    total_amount: number;
+    request_date: string;
+    approved_by_name: string;
+    notes: string | null;
+  };
+  submitLabel: string;
+  cancelHref: string;
+}
+
+export default function SorForm({
+  action,
+  technicalBodies,
+  categories,
+  initialData,
+  submitLabel,
+  cancelHref,
+}: SorFormProps) {
+  const [state, formAction, isPending] = useActionState(action, {
+    error: null,
+  });
+
+  return (
+    <form action={formAction} className="card space-y-6">
+      {state.error && (
+        <div className="alert-error" role="alert">
+          {state.error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">
+            رقم طلب أمر الإمداد (UPA) *
+          </label>
+          <input
+            name="sor_number"
+            type="text"
+            required
+            dir="ltr"
+            defaultValue={initialData?.sor_number || ""}
+            className="input-field text-left"
+            placeholder="مثال: SOR-2026-001"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">
+            الجهة الفنية (التسلسل التنظيمي: قطاع ← إدارة مركزية ← إدارة عامة ← ...) *
+          </label>
+          <CascadingTechnicalBodySelect
+            bodies={technicalBodies}
+            defaultValue={initialData?.technical_body_id || ""}
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">الفئة *</label>
+          <CascadingCategorySelect
+            categories={categories}
+            defaultValue={initialData?.category_id || ""}
+          />
+        </div>
+
+        <div>
+          <label className="form-label mb-1.5 block">
+            إجمالي قيمة الطلب (ج.م) *
+          </label>
+          <input
+            name="total_amount"
+            type="number"
+            step="0.01"
+            min="0.01"
+            required
+            dir="ltr"
+            defaultValue={initialData?.total_amount ?? ""}
+            className="input-field text-left"
+            placeholder="0.00"
+          />
+        </div>
+
+        <div>
+          <label className="form-label mb-1.5 block">تاريخ الطلب *</label>
+          <input
+            name="request_date"
+            type="date"
+            required
+            dir="ltr"
+            defaultValue={initialData?.request_date || ""}
+            className="input-field text-left"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">
+            اسم المعتمد على نظام الشراء الموحد *
+          </label>
+          <input
+            name="approved_by_name"
+            type="text"
+            required
+            defaultValue={initialData?.approved_by_name || ""}
+            className="input-field"
+          />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">ملاحظات</label>
+          <textarea
+            name="notes"
+            rows={3}
+            defaultValue={initialData?.notes || ""}
+            className="input-field"
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
+        <button type="submit" disabled={isPending} className="btn-primary">
+          {isPending ? "جاري الحفظ..." : submitLabel}
+        </button>
+        <Link href={cancelHref} className="btn-secondary">
+          إلغاء
+        </Link>
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,56 @@
+import { notFound, redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { requirePagePermission } from "@/lib/auth-server";
+import PdnForm from "@/components/PdnForm";
+import { updatePdnAction } from "../../actions";
+
+export default async function EditPdnPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await requirePagePermission("EDIT_PDN");
+  const { id } = await params;
+  const supabase = await createClient();
+
+  const [{ data: pdn }, { data: sors }, { data: categories }] = await Promise.all([
+    supabase.from("priced_delivery_notes").select("*").eq("id", id).single(),
+    supabase
+      .from("sor_summary")
+      .select("id, sor_number, remaining_amount, category_id")
+      .order("sor_number"),
+    supabase
+      .from("categories")
+      .select("id, parent_id, code, name_ar, is_active")
+      .order("name_ar"),
+  ]);
+
+  if (!pdn) notFound();
+  if (pdn.status !== "unpaid") {
+    redirect(`/pdn/${id}`);
+  }
+
+  const boundAction = updatePdnAction.bind(null, id);
+
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">
+          تعديل إذن التسليم ({pdn.pdn_number})
+        </h1>
+        <p className="text-sm text-slate-500">
+          متاح التعديل فقط قبل ارتباط الإذن بأي مدفوعة
+        </p>
+      </div>
+
+      <PdnForm
+        action={boundAction}
+        sors={sors || []}
+        categories={categories || []}
+        initialData={pdn}
+        submitLabel="حفظ التعديلات"
+        cancelHref={`/pdn/${id}`}
+      />
+    </div>
+  );
+}
