@@ -103,6 +103,7 @@ export async function updatePdnAction(
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
   const supplyOrderDate = String(formData.get("supply_order_date") || "").trim();
+  const editReason = String(formData.get("edit_reason") || "").trim();
 
   if (
     !pdnNumber ||
@@ -113,6 +114,10 @@ export async function updatePdnAction(
     !supplyOrderDate
   ) {
     return { error: "يرجى استكمال جميع الحقول المطلوبة" };
+  }
+
+  if (editReason.length < 3) {
+    return { error: "يرجى إدخال سبب التعديل (3 أحرف على الأقل)" };
   }
 
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -143,6 +148,7 @@ export async function updatePdnAction(
       supply_order_date: supplyOrderDate,
       is_returned: false,
       updated_by: user.id,
+      edit_reason: editReason,
     })
     .eq("id", pdnId);
 

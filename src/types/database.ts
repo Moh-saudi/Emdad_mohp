@@ -242,6 +242,7 @@ export interface Database {
           returned_by: string | null;
           returned_at: string | null;
           updated_by: string | null;
+          edit_reason: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -271,6 +272,7 @@ export interface Database {
           is_returned?: boolean;
           return_reason?: string | null;
           updated_by?: string | null;
+          edit_reason?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -336,6 +338,7 @@ export interface Database {
           returned_by: string | null;
           returned_at: string | null;
           updated_by: string | null;
+          edit_reason: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -365,6 +368,7 @@ export interface Database {
           is_returned?: boolean;
           return_reason?: string | null;
           updated_by?: string | null;
+          edit_reason?: string | null;
         };
         Relationships: [];
       };
@@ -429,6 +433,7 @@ export interface Database {
           returned_by: string | null;
           returned_at: string | null;
           updated_by: string | null;
+          edit_reason: string | null;
           created_at: string;
           updated_at: string;
           covered_amount: number;

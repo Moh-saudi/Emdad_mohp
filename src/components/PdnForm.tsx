@@ -268,6 +268,22 @@ export default function PdnForm({
             className="input-field text-left"
           />
         </div>
+
+        {initialData && (
+          <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+            <label className="mb-1.5 block text-sm font-semibold text-amber-900">
+              سبب التعديل *
+            </label>
+            <textarea
+              name="edit_reason"
+              rows={2}
+              required
+              minLength={3}
+              className="input-field bg-white"
+              placeholder="اذكر سبب تعديل بيانات إذن التسليم (إجباري للرقابة)..."
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex items-center gap-3 border-t border-slate-100 pt-4">

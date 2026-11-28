@@ -54,20 +54,22 @@ export default async function SorDetailPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-slate-500">
-            <Link href="/sor" className="hover:underline">
-              طلبات أوامر الإمداد
-            </Link>{" "}
-            / {sor.sor_number}
+        <div className="flex flex-wrap items-center gap-3">
+          <BackButton fallbackHref="/sor" />
+          <div>
+            <div className="text-xs font-semibold text-slate-500">
+              <Link href="/sor" className="hover:underline">
+                طلبات أوامر الإمداد
+              </Link>{" "}
+              / {sor.sor_number}
+            </div>
+            <h1 className="mt-1 text-2xl font-bold text-slate-900">
+              طلب أمر إمداد رقم {sor.sor_number}
+            </h1>
           </div>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            طلب أمر إمداد رقم {sor.sor_number}
-          </h1>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <BackButton fallbackHref="/sor" />
           {canReturnSor && (
             <ReturnForCorrectionButton onReturn={boundReturnSor} />
           )}

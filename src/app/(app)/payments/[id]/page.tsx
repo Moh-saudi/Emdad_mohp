@@ -73,34 +73,34 @@ export default async function PaymentDetailPage({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-slate-500">
-            <Link href="/payments" className="hover:underline">
-              المدفوعات
-            </Link>{" "}
-            / #{payment.payment_number}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">
-              مدفوعة رقم #{payment.payment_number}
-            </h1>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.cls}`}
-            >
-              {badge.label}
-            </span>
-            {payment.selection_mode === "manual" && (
-              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
-                تجميعة يدوية (استثناء من الدور)
+        <div className="flex flex-wrap items-center gap-3">
+          <BackButton fallbackHref="/payments" />
+          <div>
+            <div className="text-xs font-semibold text-slate-500">
+              <Link href="/payments" className="hover:underline">
+                المدفوعات
+              </Link>{" "}
+              / #{payment.payment_number}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-3">
+              <h1 className="text-2xl font-bold text-slate-900">
+                مدفوعة رقم #{payment.payment_number}
+              </h1>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.cls}`}
+              >
+                {badge.label}
               </span>
-            )}
+              {payment.selection_mode === "manual" && (
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                  تجميعة يدوية (استثناء من الدور)
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <BackButton fallbackHref="/payments" />
-          <PaymentActions paymentId={id} status={payment.status} role={user.role} />
-        </div>
+        <PaymentActions paymentId={id} status={payment.status} role={user.role} />
       </div>
 
       {/* Manual selection governance notice */}

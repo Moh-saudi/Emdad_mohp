@@ -84,9 +84,14 @@ export async function updateSorAction(
   const requestDate = String(formData.get("request_date") || "").trim();
   const approvedByName = String(formData.get("approved_by_name") || "").trim();
   const notes = String(formData.get("notes") || "").trim() || null;
+  const editReason = String(formData.get("edit_reason") || "").trim();
 
   if (!sorNumber || !technicalBodyId || !categoryId || !requestDate || !approvedByName) {
     return { error: "يرجى استكمال جميع الحقول المطلوبة" };
+  }
+
+  if (editReason.length < 3) {
+    return { error: "يرجى إدخال سبب التعديل (3 أحرف على الأقل)" };
   }
 
   if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
@@ -106,6 +111,7 @@ export async function updateSorAction(
       notes,
       is_returned: false,
       updated_by: user.id,
+      edit_reason: editReason,
     })
     .eq("id", sorId);
 

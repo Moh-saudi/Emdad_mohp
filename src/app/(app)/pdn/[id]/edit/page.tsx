@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";
 import PdnForm from "@/components/PdnForm";
+import BackButton from "@/components/BackButton";
 import { updatePdnAction } from "../../actions";
 
 export default async function EditPdnPage({
@@ -39,13 +40,16 @@ export default async function EditPdnPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          تعديل إذن التسليم ({pdn.pdn_number})
-        </h1>
-        <p className="text-sm text-slate-500">
-          متاح التعديل فقط قبل ارتباط الإذن بأي مدفوعة
-        </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <BackButton fallbackHref={`/pdn/${id}`} />
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">
+            تعديل إذن التسليم ({pdn.pdn_number})
+          </h1>
+          <p className="text-sm text-slate-500">
+            متاح التعديل فقط قبل ارتباط الإذن بأي مدفوعة
+          </p>
+        </div>
       </div>
 
       <PdnForm

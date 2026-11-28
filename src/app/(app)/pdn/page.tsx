@@ -42,6 +42,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
     { data: categories },
     { data: sors },
     { data: payments },
+    { data: profiles },
   ] = await Promise.all([
     supabase.from("technical_bodies").select("id, parent_id, name_ar").order("name_ar"),
     supabase.from("categories").select("id, parent_id, name_ar"),
@@ -49,6 +50,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
       .from("supply_order_requests")
       .select("id, sor_number, technical_body_id"),
     supabase.from("payments").select("id, payment_number"),
+    supabase.from("profiles").select("id, full_name"),
   ]);
 
   const scope = getExpandedUserScope(
@@ -62,6 +64,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
   const catMap = new Map((categories || []).map((c) => [c.id, c.name_ar]));
   const sorMap = new Map((sors || []).map((s) => [s.id, s]));
   const paymentMap = new Map((payments || []).map((p) => [p.id, p.payment_number]));
+  const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
 
   // Pre-filter SOR IDs if technical_body_id or sor_number filter is set
   let matchingSorIds: string[] | null = null;
@@ -302,18 +305,40 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
                   cls: "bg-slate-100 text-slate-700",
                 };
                 const payNum = row.payment_id ? paymentMap.get(row.payment_id) : null;
+                const isEdited = Boolean(row.updated_by || row.edit_reason);
                 return (
-                  <tr key={row.id}>
+                  <tr
+                    key={row.id}
+                    className={
+                      isEdited ? "bg-amber-50/75 hover:bg-amber-100/60" : undefined
+                    }
+                  >
                     <td className="font-mono text-xs font-bold text-slate-600">
                       {from + idx + 1}
                     </td>
                     <td>
-                      <Link
-                        href={`/pdn/${row.id}`}
-                        className="font-bold text-[#0f4c81] hover:underline"
-                      >
-                        {row.pdn_number}
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Link
+                          href={`/pdn/${row.id}`}
+                          className="font-bold text-[#0f4c81] hover:underline"
+                        >
+                          {row.pdn_number}
+                        </Link>
+                        {isEdited && (
+                          <span
+                            title={row.edit_reason || "تم تعديل الإذن"}
+                            className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                          >
+                            معدّل
+                          </span>
+                        )}
+                      </div>
+                      {isEdited && (
+                        <div className="mt-0.5 text-[11px] font-semibold text-amber-800">
+                          عدّله: {row.updated_by ? profileMap.get(row.updated_by) || "—" : "—"}
+                          {row.edit_reason ? ` — ${row.edit_reason}` : ""}
+                        </div>
+                      )}
                     </td>
                     <td>{formatDate(row.pdn_date)}</td>
                     <td>{row.supplier_name}</td>

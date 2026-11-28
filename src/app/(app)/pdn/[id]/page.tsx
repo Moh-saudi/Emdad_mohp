@@ -63,27 +63,29 @@ export default async function PdnDetailPage({
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="text-xs font-semibold text-slate-500">
-            <Link href="/pdn" className="hover:underline">
-              أذون التسليم المسعّرة
-            </Link>{" "}
-            / {pdn.pdn_number}
-          </div>
-          <div className="mt-1 flex items-center gap-3">
-            <h1 className="text-2xl font-bold text-slate-900">
-              إذن تسليم رقم {pdn.pdn_number}
-            </h1>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.cls}`}
-            >
-              {badge.label}
-            </span>
+        <div className="flex flex-wrap items-center gap-3">
+          <BackButton fallbackHref="/pdn" />
+          <div>
+            <div className="text-xs font-semibold text-slate-500">
+              <Link href="/pdn" className="hover:underline">
+                أذون التسليم المسعّرة
+              </Link>{" "}
+              / {pdn.pdn_number}
+            </div>
+            <div className="mt-1 flex items-center gap-3">
+              <h1 className="text-2xl font-bold text-slate-900">
+                إذن تسليم رقم {pdn.pdn_number}
+              </h1>
+              <span
+                className={`rounded-full px-3 py-1 text-xs font-semibold ${badge.cls}`}
+              >
+                {badge.label}
+              </span>
+            </div>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <BackButton fallbackHref="/pdn" />
           {canReturnPdn && <ReturnForCorrectionButton onReturn={boundReturnPdn} />}
           {canModify && (
             <>

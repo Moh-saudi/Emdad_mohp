@@ -30,12 +30,20 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
 
   const supabase = await createClient();
 
-  const [{ data: technicalBodies }, { data: categories }, { data: profiles }] =
-    await Promise.all([
-      supabase.from("technical_bodies").select("id, parent_id, name_ar").order("name_ar"),
-      supabase.from("categories").select("id, parent_id, name_ar").order("name_ar"),
-      supabase.from("profiles").select("id, full_name"),
-    ]);
+  const [
+    { data: technicalBodies },
+    { data: categories },
+    { data: profiles },
+    { data: sorEditRows },
+  ] = await Promise.all([
+    supabase.from("technical_bodies").select("id, parent_id, name_ar").order("name_ar"),
+    supabase.from("categories").select("id, parent_id, name_ar").order("name_ar"),
+    supabase.from("profiles").select("id, full_name"),
+    supabase
+      .from("supply_order_requests")
+      .select("id, updated_by, edit_reason, updated_at")
+      .not("updated_by", "is", null),
+  ]);
 
   const scope = getExpandedUserScope(
     user.assignedTechnicalBodyIds,
@@ -47,6 +55,7 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
   const bodyMap = new Map((technicalBodies || []).map((b) => [b.id, b.name_ar]));
   const catMap = new Map((categories || []).map((c) => [c.id, c.name_ar]));
   const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
+  const editMap = new Map((sorEditRows || []).map((e) => [e.id, e]));
 
   let query = supabase
     .from("sor_summary")
@@ -216,15 +225,32 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
             ) : (
               (rows || []).map((row) => {
                 const pct = Math.min(100, Number(row.coverage_pct) || 0);
+                const editInfo = editMap.get(row.id);
+                const isEdited = Boolean(editInfo?.updated_by || editInfo?.edit_reason);
                 return (
-                  <tr key={row.id}>
+                  <tr
+                    key={row.id}
+                    className={
+                      isEdited ? "bg-amber-50/75 hover:bg-amber-100/60" : undefined
+                    }
+                  >
                     <td>
-                      <Link
-                        href={`/sor/${row.id}`}
-                        className="font-bold text-[#0f4c81] hover:underline"
-                      >
-                        {row.sor_number}
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Link
+                          href={`/sor/${row.id}`}
+                          className="font-bold text-[#0f4c81] hover:underline"
+                        >
+                          {row.sor_number}
+                        </Link>
+                        {isEdited && (
+                          <span
+                            title={editInfo?.edit_reason || "تم تعديل السجل"}
+                            className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                          >
+                            معدّل
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td>{bodyMap.get(row.technical_body_id) || "—"}</td>
                     <td>{catMap.get(row.category_id) || "—"}</td>
@@ -247,7 +273,15 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
                         </span>
                       </div>
                     </td>
-                    <td>{profileMap.get(row.registered_by) || "—"}</td>
+                    <td>
+                      <div>{profileMap.get(row.registered_by) || "—"}</div>
+                      {isEdited && (
+                        <div className="mt-0.5 text-[11px] font-semibold text-amber-800">
+                          عدّله: {editInfo?.updated_by ? profileMap.get(editInfo.updated_by) || "—" : "—"}
+                          {editInfo?.edit_reason ? ` — ${editInfo.edit_reason}` : ""}
+                        </div>
+                      )}
+                    </td>
                   </tr>
                 );
               })
