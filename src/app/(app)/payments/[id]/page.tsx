@@ -150,30 +150,30 @@ export default async function PaymentDetailPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 card p-5 sm:grid-cols-4">
-        <div>
-          <div className="text-xs text-slate-500">مرحلة الصرف</div>
-          <div className="mt-0.5 font-semibold">
+      <div className="card grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="detail-cell">
+          <div className="detail-label">مرحلة الصرف</div>
+          <div className="detail-value">
             {stage
               ? `${(stage as any).fiscal_years?.label || ""} — المرحلة ${stage.stage_number}: ${stage.name_ar}`
               : "—"}
           </div>
         </div>
-        <div>
-          <div className="text-xs text-slate-500">مصدر التمويل</div>
-          <div className="mt-0.5 font-semibold">
+        <div className="detail-cell">
+          <div className="detail-label">مصدر التمويل</div>
+          <div className="detail-value">
             {payment.funding_source === "treasury" ? "الخزانة" : "التمويل الذاتي"}
           </div>
         </div>
-        <div>
-          <div className="text-xs text-slate-500">أقدم / أحدث أمر توريد</div>
-          <div className="mt-0.5 font-semibold">
+        <div className="detail-cell">
+          <div className="detail-label">أقدم / أحدث أمر توريد</div>
+          <div className="detail-value">
             {formatDate(oldestDate)} — {formatDate(newestDate)}
           </div>
         </div>
-        <div>
-          <div className="text-xs text-slate-500">رقم الخطاب الرسمي</div>
-          <div className="mt-0.5 font-mono font-semibold" dir="ltr">
+        <div className="detail-cell">
+          <div className="detail-label">رقم الخطاب الرسمي</div>
+          <div className="detail-value font-mono" dir="ltr">
             {payment.letter_no || "—"}
           </div>
         </div>

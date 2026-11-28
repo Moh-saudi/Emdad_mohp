@@ -465,7 +465,7 @@ export default function AnimatedBentoDashboard({
               </div>
 
               <div>
-                <div className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+                <div className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
                   <CountUpValue
                     value={kpi.numericValue}
                     isMoney={kpi.isMoney}

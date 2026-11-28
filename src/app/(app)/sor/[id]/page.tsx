@@ -102,68 +102,89 @@ export default async function SorDetailPage({
       )}
 
       {/* 4 Figures */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="stat-card">
-          <div className="text-xs text-slate-500">إجمالي الطلب</div>
-          <div className="mt-1 text-xl font-bold text-[#0f4c81]">
+          <div className="detail-label">إجمالي الطلب</div>
+          <div className="mt-1 text-lg font-bold text-[#0f4c81]">
             {formatMoney(sor.total_amount)}
           </div>
         </div>
         <div className="stat-card">
-          <div className="text-xs text-slate-500">المسدَّد (الأذون)</div>
-          <div className="mt-1 text-xl font-bold text-emerald-700">
+          <div className="detail-label">المسدَّد (الأذون)</div>
+          <div className="mt-1 text-lg font-bold text-emerald-700">
             {formatMoney(sor.covered_amount)}
           </div>
         </div>
         <div className="stat-card">
-          <div className="text-xs text-slate-500">المتبقي</div>
-          <div className="mt-1 text-xl font-bold text-amber-700">
+          <div className="detail-label">المتبقي</div>
+          <div className="mt-1 text-lg font-bold text-amber-700">
             {formatMoney(sor.remaining_amount)}
           </div>
         </div>
         <div className="stat-card">
-          <div className="text-xs text-slate-500">نسبة السداد</div>
-          <div className="mt-1 text-xl font-bold text-slate-900">
+          <div className="detail-label">نسبة السداد</div>
+          <div className="mt-1 text-lg font-bold text-slate-900">
             {formatPercent(sor.coverage_pct)}
           </div>
         </div>
       </div>
 
       {/* Header details */}
-      <div className="grid grid-cols-1 gap-4 card p-5 sm:grid-cols-3">
-        <div>
-          <div className="text-xs text-slate-500">الجهة الفنية</div>
-          <div className="mt-0.5 font-semibold">{tb?.name_ar || "—"}</div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">الفئة</div>
-          <div className="mt-0.5 font-semibold">{cat?.name_ar || "—"}</div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">تاريخ الطلب</div>
-          <div className="mt-0.5 font-semibold">{formatDate(sor.request_date)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">المعتمد على نظام الشراء الموحد</div>
-          <div className="mt-0.5 font-semibold">{sor.approved_by_name}</div>
-        </div>
-        {sor.notes && (
-          <div className="sm:col-span-2">
-            <div className="text-xs text-slate-500">ملاحظات</div>
-            <div className="mt-0.5 text-sm text-slate-700">{sor.notes}</div>
+      <div className="card space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="detail-cell">
+            <div className="detail-label">الجهة الفنية</div>
+            <div className="detail-value">{tb?.name_ar || "—"}</div>
           </div>
-        )}
-        <div>
-          <div className="text-xs text-slate-500">مسجَّل بواسطة / تاريخ التسجيل</div>
-          <div className="mt-0.5 text-xs font-semibold text-slate-700">
-            {profileMap.get(sor.registered_by) || "—"} — {formatDateTime(sor.created_at)}
+          <div className="detail-cell">
+            <div className="detail-label">الفئة</div>
+            <div className="detail-value">{cat?.name_ar || "—"}</div>
           </div>
+          <div className="detail-cell">
+            <div className="detail-label">تاريخ الطلب</div>
+            <div className="detail-value">{formatDate(sor.request_date)}</div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">المعتمد على نظام الشراء الموحد</div>
+            <div className="detail-value">{sor.approved_by_name}</div>
+          </div>
+          {sor.notes && (
+            <div className="detail-cell sm:col-span-2 lg:col-span-4">
+              <div className="detail-label">ملاحظات</div>
+              <div className="mt-1 text-xs text-slate-700 leading-relaxed">
+                {sor.notes}
+              </div>
+            </div>
+          )}
         </div>
-        <div>
-          <div className="text-xs text-slate-500">آخر تعديل بواسطة / تاريخ التعديل</div>
-          <div className="mt-0.5 text-xs font-semibold text-slate-700">
-            {sor.updated_by ? profileMap.get(sor.updated_by) || "—" : "—"} —{" "}
-            {formatDateTime(sor.updated_at)}
+
+        <div className="detail-audit-strip">
+          <div>
+            <span className="text-slate-500">مسجَّل بواسطة: </span>
+            <span className="font-semibold text-slate-800">
+              {profileMap.get(sor.registered_by) || "—"}
+            </span>
+            <span className="mx-1.5 text-slate-300">|</span>
+            <span>{formatDateTime(sor.created_at)}</span>
+          </div>
+          <div>
+            <span className="text-slate-500">آخر تعديل: </span>
+            {sor.updated_by ? (
+              <>
+                <span className="font-semibold text-amber-800">
+                  {profileMap.get(sor.updated_by) || "—"}
+                </span>
+                <span className="mx-1.5 text-slate-300">|</span>
+                <span>{formatDateTime(sor.updated_at)}</span>
+                {sor.edit_reason && (
+                  <span className="mr-2 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                    السبب: {sor.edit_reason}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-slate-400">لم يُعدّل بعد</span>
+            )}
           </div>
         </div>
       </div>

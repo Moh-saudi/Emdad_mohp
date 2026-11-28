@@ -112,65 +112,92 @@ export default async function PdnDetailPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 card sm:grid-cols-2 lg:grid-cols-3">
-        <div>
-          <div className="text-xs text-slate-500">قيمة الإذن</div>
-          <div className="mt-1 text-xl font-bold text-[#0f4c81]">
-            {formatMoney(pdn.amount)}
-          </div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">تاريخ أمر التوريد</div>
-          <div className="mt-1 font-semibold">{formatDate(pdn.supply_order_date)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">تاريخ الإذن</div>
-          <div className="mt-1 font-semibold">{formatDate(pdn.pdn_date)}</div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">المورد</div>
-          <div className="mt-1 font-semibold">{pdn.supplier_name}</div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">طلب أمر الإمداد</div>
-          <div className="mt-1 font-semibold">
-            {sor ? (
-              <Link href={`/sor/${sor.id}`} className="text-[#0f4c81] hover:underline">
-                {sor.sor_number}
-              </Link>
-            ) : (
-              "—"
-            )}
-          </div>
-        </div>
-        <div>
-          <div className="text-xs text-slate-500">الفئة</div>
-          <div className="mt-1 font-semibold">{cat?.name_ar || "—"}</div>
-        </div>
-        {payment && (
-          <div>
-            <div className="text-xs text-slate-500">المدفوعة المرتبطة</div>
-            <div className="mt-1 font-semibold">
-              <Link
-                href={`/payments/${payment.id}`}
-                className="text-[#0f4c81] hover:underline"
-              >
-                مدفوعة رقم #{payment.payment_number}
-              </Link>
+      <div className="card space-y-4">
+        {/* المجموعة 1: البيانات المالية والتواريخ */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="detail-cell">
+            <div className="detail-label">قيمة الإذن</div>
+            <div className="mt-1 text-base font-bold text-[#0f4c81]">
+              {formatMoney(pdn.amount)}
             </div>
           </div>
-        )}
-        <div>
-          <div className="text-xs text-slate-500">مسجَّل بواسطة / تاريخ التسجيل</div>
-          <div className="mt-1 text-xs font-semibold text-slate-700">
-            {profileMap.get(pdn.created_by) || "—"} — {formatDateTime(pdn.created_at)}
+          <div className="detail-cell">
+            <div className="detail-label">تاريخ أمر التوريد (الدور)</div>
+            <div className="detail-value">{formatDate(pdn.supply_order_date)}</div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">تاريخ الإذن</div>
+            <div className="detail-value">{formatDate(pdn.pdn_date)}</div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">الفئة</div>
+            <div className="detail-value">{cat?.name_ar || "—"}</div>
           </div>
         </div>
-        <div>
-          <div className="text-xs text-slate-500">آخر تعديل بواسطة / تاريخ التعديل</div>
-          <div className="mt-1 text-xs font-semibold text-slate-700">
-            {pdn.updated_by ? profileMap.get(pdn.updated_by) || "—" : "—"} —{" "}
-            {formatDateTime(pdn.updated_at)}
+
+        {/* المجموعة 2: الشركة والارتباط بالطلب والمدفوعة */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="detail-cell">
+            <div className="detail-label">الشركة / المورد</div>
+            <div className="detail-value">{pdn.supplier_name}</div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">طلب أمر الإمداد المرتبط</div>
+            <div className="detail-value">
+              {sor ? (
+                <Link href={`/sor/${sor.id}`} className="text-[#0f4c81] hover:underline">
+                  {sor.sor_number}
+                </Link>
+              ) : (
+                "—"
+              )}
+            </div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">المدفوعة المرتبطة</div>
+            <div className="detail-value">
+              {payment ? (
+                <Link
+                  href={`/payments/${payment.id}`}
+                  className="text-[#0f4c81] hover:underline"
+                >
+                  مدفوعة رقم #{payment.payment_number}
+                </Link>
+              ) : (
+                <span className="text-slate-400">غير مدرج في مدفوعة بعد</span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* شريط التتبع الرقابي */}
+        <div className="detail-audit-strip">
+          <div>
+            <span className="text-slate-500">مسجَّل بواسطة: </span>
+            <span className="font-semibold text-slate-800">
+              {profileMap.get(pdn.created_by) || "—"}
+            </span>
+            <span className="mx-1.5 text-slate-300">|</span>
+            <span>{formatDateTime(pdn.created_at)}</span>
+          </div>
+          <div>
+            <span className="text-slate-500">آخر تعديل: </span>
+            {pdn.updated_by ? (
+              <>
+                <span className="font-semibold text-amber-800">
+                  {profileMap.get(pdn.updated_by) || "—"}
+                </span>
+                <span className="mx-1.5 text-slate-300">|</span>
+                <span>{formatDateTime(pdn.updated_at)}</span>
+                {pdn.edit_reason && (
+                  <span className="mr-2 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
+                    السبب: {pdn.edit_reason}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="text-slate-400">لم يُعدّل بعد</span>
+            )}
           </div>
         </div>
       </div>

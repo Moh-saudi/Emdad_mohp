@@ -71,11 +71,30 @@ input:-webkit-autofill:focus {
 @layer components {
   /* 1. البطاقات (Cards) */
   .card {
-    @apply rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs;
+    @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs;
   }
 
   .card-hover {
-    @apply rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs transition-all duration-150 hover:border-slate-300/80 hover:shadow-md;
+    @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-150 hover:border-slate-300/80 hover:shadow-md;
+  }
+
+  /* بطاقات تفاصيل السجلات المنضبطة (Ledger Detail Cells) */
+  .detail-cell {
+    @apply rounded-xl border border-slate-200/70 bg-slate-50/55 px-3.5 py-2.5;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .detail-label {
+    @apply text-[11px] font-medium text-slate-500;
+  }
+
+  .detail-value {
+    @apply mt-1 text-sm font-semibold text-slate-800 leading-snug;
+  }
+
+  .detail-audit-strip {
+    @apply mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600;
+    font-variant-numeric: tabular-nums;
   }
 
   /* 2. بطاقات الإحصائيات (Stat Cards) */
