@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Plus, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth-server";
@@ -200,7 +200,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
       {/* Filters */}
       <form
         method="GET"
-        className="no-print grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-3 lg:grid-cols-6"
+        className="no-print grid grid-cols-1 gap-3 card p-4 sm:grid-cols-3 lg:grid-cols-6"
       >
         <select name="status" defaultValue={params.status || ""} className="input-field">
           <option value="">كل الحالات</option>

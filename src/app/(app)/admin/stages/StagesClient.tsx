@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useActionState, useState, useTransition } from "react";
 import {
@@ -60,7 +60,7 @@ export default function StagesClient({
         <h2 className="text-lg font-bold text-slate-900">إضافة سنة مالية</h2>
         <form
           action={fyAction}
-          className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-4"
+          className="grid grid-cols-1 gap-3 card p-4 sm:grid-cols-4"
         >
           <input
             name="label"
@@ -98,7 +98,7 @@ export default function StagesClient({
         <h2 className="text-lg font-bold text-slate-900">إضافة مرحلة صرف</h2>
         <form
           action={stageAction}
-          className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-3 lg:grid-cols-6"
+          className="grid grid-cols-1 gap-3 card p-4 sm:grid-cols-3 lg:grid-cols-6"
         >
           <select name="fiscal_year_id" required className="input-field">
             <option value="">السنة المالية...</option>

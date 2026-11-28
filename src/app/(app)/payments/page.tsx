@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Plus, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth-server";
@@ -95,7 +95,7 @@ export default async function PaymentsListPage({
       {/* Filters */}
       <form
         method="GET"
-        className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-4"
+        className="grid grid-cols-1 gap-3 card p-4 sm:grid-cols-4"
       >
         <select
           name="stage_id"

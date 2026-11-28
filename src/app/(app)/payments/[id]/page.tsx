@@ -150,7 +150,7 @@ export default async function PaymentDetailPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 card p-5 sm:grid-cols-4">
         <div>
           <div className="text-xs text-slate-500">مرحلة الصرف</div>
           <div className="mt-0.5 font-semibold">

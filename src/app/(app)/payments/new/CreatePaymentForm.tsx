@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
@@ -81,7 +81,7 @@ export default function CreatePaymentForm({
   return (
     <form
       action={formAction}
-      className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
+      className="space-y-6 card"
     >
       <input type="hidden" name="selection_mode" value={mode} />
       {mode === "manual" &&

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useActionState, useMemo, useState, useTransition } from "react";
 import {
@@ -72,7 +72,7 @@ export default function CompaniesClient({
       {/* Add Company Form */}
       <form
         action={formAction}
-        className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
+        className="card p-5"
       >
         <h2 className="mb-4 text-base font-bold text-slate-900">
           إضافة شركة / مورد جديد
@@ -128,7 +128,7 @@ export default function CompaniesClient({
       </form>
 
       {/* Companies Table */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+      <div className="card p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-slate-900">
             الشركات المسجلة ({companies.length})

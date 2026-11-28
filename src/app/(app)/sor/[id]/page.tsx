@@ -130,7 +130,7 @@ export default async function SorDetailPage({
       </div>
 
       {/* Header details */}
-      <div className="grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 card p-5 sm:grid-cols-3">
         <div>
           <div className="text-xs text-slate-500">الجهة الفنية</div>
           <div className="mt-0.5 font-semibold">{tb?.name_ar || "—"}</div>

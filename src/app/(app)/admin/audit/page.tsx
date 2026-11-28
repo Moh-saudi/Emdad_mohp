@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server";
+﻿import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";
 import { formatDateTime } from "@/lib/format";
 import Pagination from "@/components/Pagination";
@@ -57,7 +57,7 @@ export default async function AuditLogPage({ searchParams }: AuditPageProps) {
       {/* Filters */}
       <form
         method="GET"
-        className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-3 lg:grid-cols-6"
+        className="grid grid-cols-1 gap-3 card p-4 sm:grid-cols-3 lg:grid-cols-6"
       >
         <select
           name="actor_id"

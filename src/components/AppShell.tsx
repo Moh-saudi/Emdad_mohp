@@ -235,9 +235,9 @@ export default function AppShell({ user, children }: AppShellProps) {
   const initials = user.fullName.trim().charAt(0) || "م";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8fafc]">
+    <div className="flex min-h-screen flex-col bg-[var(--ledger-paper)]">
       {/* Top Header */}
-      <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 sm:px-6 shadow-xs">
+      <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 backdrop-blur-xs px-4 sm:px-6 shadow-xs">
         {/* Right: Mobile Menu Button + Logo & Ministry Identity */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <button
@@ -450,7 +450,7 @@ export default function AppShell({ user, children }: AppShellProps) {
       <div className="flex flex-1">
         {/* Right Sidebar (always visible on md+, drawer on mobile) */}
         <aside
-          className={`no-print w-64 shrink-0 flex-col border-l border-slate-200 bg-white ${
+          className={`no-print w-64 shrink-0 flex-col border-l border-slate-200/80 bg-white md:bg-[var(--ledger-paper)] ${
             mobileMenuOpen
               ? "fixed inset-y-16 right-0 z-40 flex shadow-xl md:static md:shadow-none"
               : "hidden md:flex"

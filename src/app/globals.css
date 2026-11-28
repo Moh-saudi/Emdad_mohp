@@ -14,11 +14,21 @@
 :root {
   --font-body: var(--font-tajawal), "Tajawal", sans-serif;
   --font-heading: var(--font-cairo), "Cairo", sans-serif;
-  --primary: #0d9488;
-  --primary-hover: #0f766e;
-  --bg-page: #f8fafc;
+  --ledger-paper: #f7f8fa;
+  --ledger-surface: #ffffff;
+  --ledger-inset: #f1f5f9;
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-tertiary: #64748b;
+  --ink-muted: #94a3b8;
+  --mohp-teal: #0f766e;
+  --treasury-navy: #0f4c81;
+  --queue-amber: #b45309;
+  --primary: #0f766e;
+  --primary-hover: #0d9488;
+  --bg-page: #f7f8fa;
   --bg-card: #ffffff;
-  --border-color: #e2e8f0;
+  --border-color: rgba(15, 23, 42, 0.09);
   --text-main: #0f172a;
   --text-muted: #64748b;
 }
@@ -61,20 +71,22 @@ input:-webkit-autofill:focus {
 @layer components {
   /* 1. البطاقات (Cards) */
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm;
+    @apply rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs;
   }
 
   .card-hover {
-    @apply rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-shadow duration-150 hover:shadow-md;
+    @apply rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs transition-all duration-150 hover:border-slate-300/80 hover:shadow-md;
   }
 
   /* 2. بطاقات الإحصائيات (Stat Cards) */
   .stat-card {
-    @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md;
+    @apply rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md;
+    font-variant-numeric: tabular-nums;
   }
 
   .kpi-bento-card {
     @apply rounded-2xl border border-slate-200/80 bg-white/95 p-5 shadow-xs transition-all duration-200 hover:-translate-y-1 hover:border-teal-300/80 hover:shadow-lg;
+    font-variant-numeric: tabular-nums;
   }
 
   .stat-icon {
@@ -137,7 +149,7 @@ input:-webkit-autofill:focus {
   .input,
   .form-select,
   .select {
-    @apply w-full rounded-lg border border-slate-400 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder-slate-500 shadow-sm transition-colors hover:border-slate-500 focus:border-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:border-slate-300 disabled:bg-slate-100 disabled:text-slate-600;
+    @apply w-full rounded-lg border border-slate-200/90 bg-slate-50/75 px-3.5 py-2 text-sm text-slate-900 placeholder-slate-400 transition-colors hover:border-slate-300 focus:border-teal-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500;
     font-family: var(--font-body);
   }
 
@@ -157,7 +169,7 @@ input:-webkit-autofill:focus {
   textarea.input,
   .form-textarea,
   .textarea {
-    @apply h-auto min-h-[120px] w-full resize-y rounded-lg border border-slate-400 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder-slate-400 shadow-sm transition-colors hover:border-slate-500 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-100;
+    @apply h-auto min-h-[110px] w-full resize-y rounded-lg border border-slate-200/90 bg-slate-50/75 px-3.5 py-2.5 text-sm leading-relaxed text-slate-900 placeholder-slate-400 transition-colors hover:border-slate-300 focus:border-teal-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100;
     font-family: var(--font-body);
   }
 
@@ -169,38 +181,46 @@ input:-webkit-autofill:focus {
 
   /* 6. الجداول الرسمية الهادئة (Tables) */
   .table-wrapper,
+  .table-wrap,
   .table-container {
-    @apply w-full overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm;
+    @apply w-full overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs;
   }
 
   .table-custom,
+  .table-wrap table,
   .data-table {
     @apply w-full border-collapse text-right text-xs text-slate-700;
     font-family: var(--font-body);
+    font-variant-numeric: tabular-nums;
   }
 
   .table-custom thead,
+  .table-wrap table thead,
   .data-table thead {
-    @apply border-b border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-600;
+    @apply border-b border-slate-200/80 bg-slate-50/90 text-[11px] font-bold text-slate-600;
     font-family: var(--font-heading);
   }
 
   .table-custom th,
+  .table-wrap table th,
   .data-table th {
     @apply whitespace-nowrap px-4 py-3 text-right font-bold;
   }
 
   .table-custom td,
+  .table-wrap table td,
   .data-table td {
     @apply border-b border-slate-100 px-4 py-3 align-middle;
   }
 
   .table-custom tbody tr:last-child td,
+  .table-wrap table tbody tr:last-child td,
   .data-table tbody tr:last-child td {
     @apply border-b-0;
   }
 
   .table-custom tbody tr:hover,
+  .table-wrap table tbody tr:hover,
   .data-table tbody tr:hover {
     @apply bg-slate-50/70;
   }
