@@ -764,7 +764,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       {showPaymentsTable && (
         <section className="space-y-3">
           <h2 className="text-base font-bold text-slate-900">
-            المدفوعات حسب مرحلة الصرف ومصدر التمويل
+            خطابات الصرف الموجهة للمالية حسب المرحلة ومصدر التمويل
           </h2>
           <div className="table-wrapper">
             <table className="table-custom">
