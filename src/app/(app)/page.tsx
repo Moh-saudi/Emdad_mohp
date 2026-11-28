@@ -364,8 +364,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       key,
       label: ARABIC_MONTHS[d.getMonth()],
       sorAmount: 0,
+      sorCount: 0,
       pdnAmount: 0,
+      pdnCount: 0,
       paidAmount: 0,
+      paidCount: 0,
       count: 0,
     });
   }
@@ -374,6 +377,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     const b = monthBuckets.get(k);
     if (b) {
       b.sorAmount += Number(s.total_amount || 0);
+      b.sorCount += 1;
       b.count += 1;
     }
   }
@@ -382,7 +386,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     const b = monthBuckets.get(k);
     if (b) {
       b.pdnAmount += Number(p.amount || 0);
-      if (p.status === "paid") b.paidAmount += Number(p.amount || 0);
+      b.pdnCount += 1;
+      if (p.status === "paid") {
+        b.paidAmount += Number(p.amount || 0);
+        b.paidCount += 1;
+      }
     }
   }
   const monthlySeries = Array.from(monthBuckets.values());

@@ -21,8 +21,11 @@ export interface MonthlyPoint {
   key: string;
   label: string;
   sorAmount: number;
+  sorCount: number;
   pdnAmount: number;
+  pdnCount: number;
   paidAmount: number;
+  paidCount: number;
   count: number;
 }
 
@@ -165,6 +168,18 @@ export default function AnimatedBentoDashboard({
     [visibleBars, metric]
   );
 
+  const countKey =
+    metric === "sorAmount"
+      ? "sorCount"
+      : metric === "pdnAmount"
+      ? "pdnCount"
+      : "paidCount";
+
+  const barPeriodCount = useMemo(
+    () => visibleBars.reduce((sum, b) => sum + b[countKey], 0),
+    [visibleBars, countKey]
+  );
+
   const donutTotal = useMemo(
     () => donutSegments.reduce((sum, s) => sum + s.amount, 0),
     [donutSegments]
@@ -246,7 +261,8 @@ export default function AnimatedBentoDashboard({
                 الإجمالي خلال الفترة المختارة:{" "}
                 <span className="font-bold text-[#0f4c81]">
                   {formatMoney(barPeriodTotal)}
-                </span>
+                </span>{" "}
+                <span className="text-slate-400">({barPeriodCount} سجل)</span>
               </p>
             </div>
 
@@ -256,7 +272,7 @@ export default function AnimatedBentoDashboard({
                   [
                     { key: "sorAmount", label: "الطلبات" },
                     { key: "pdnAmount", label: "الأذون" },
-                    { key: "paidAmount", label: "الصرف" },
+                    { key: "paidAmount", label: "مخاطبة المالية للدفع" },
                   ] as const
                 ).map((m) => (
                   <button
@@ -297,6 +313,7 @@ export default function AnimatedBentoDashboard({
           <div className="mt-6 flex h-56 items-end justify-between gap-2 sm:gap-3">
             {visibleBars.map((bar, idx) => {
               const val = bar[metric];
+              const cnt = bar[countKey];
               const pct = Math.max(4, Math.round((val / maxBarValue) * 100));
               const isLast = idx === visibleBars.length - 1;
               const isHovered = hoveredBar === bar.key;
@@ -306,20 +323,24 @@ export default function AnimatedBentoDashboard({
                   key={`${bar.key}-${metric}-${range}`}
                   onMouseEnter={() => setHoveredBar(bar.key)}
                   onMouseLeave={() => setHoveredBar(null)}
-                  className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2"
+                  className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
                 >
                   {/* Hover Tooltip */}
                   <div
-                    className={`pointer-events-none absolute -top-2 z-10 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white shadow-md transition-all duration-150 ${
+                    className={`pointer-events-none absolute -top-3 z-10 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white shadow-md transition-all duration-150 ${
                       isHovered
                         ? "translate-y-0 opacity-100"
                         : "translate-y-1 opacity-0"
                     }`}
                   >
-                    {formatMoney(val)}
+                    {formatMoney(val)} ({cnt})
                   </div>
 
-                  <div className="flex h-44 w-full items-end justify-center">
+                  <span className="text-[10px] font-bold text-slate-500">
+                    {cnt > 0 ? cnt : ""}
+                  </span>
+
+                  <div className="flex h-40 w-full items-end justify-center">
                     <div
                       style={{
                         height: `${val === 0 ? 4 : pct}%`,
