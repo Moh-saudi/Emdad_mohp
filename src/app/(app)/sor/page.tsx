@@ -102,9 +102,9 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">طلبات أوامر الإمداد (SOR)</h1>
+          <h1 className="text-2xl font-bold text-slate-900">طلبات أوامر الإمداد</h1>
           <p className="text-sm text-slate-500">
-            سجل طلبات أوامر الإمداد المعتمدة من الهيئة المصرية للشراء الموحد
+            سجل طلبات أوامر الإمداد المعتمدة علي منظومة الهيئة المصرية للشراء الموحد
           </p>
         </div>
 
