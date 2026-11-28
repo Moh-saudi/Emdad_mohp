@@ -5,9 +5,16 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireActionPermission } from "@/lib/auth-server";
 import { parseSupabaseError } from "@/lib/errors";
+import { moneyToArabicWords } from "@/lib/format";
 
 export interface PdnFormState {
   error: string | null;
+  createdSummary?: {
+    pdnNumber: string;
+    supplierName: string;
+    amount: number;
+    amountInWords: string;
+  } | null;
 }
 
 export async function createPdnAction(
@@ -70,6 +77,9 @@ export async function createPdnAction(
     }
   }
 
+  const roundedAmount = Number(amount.toFixed(2));
+  const amountInWords = moneyToArabicWords(roundedAmount);
+
   const { data, error } = await supabase
     .from("priced_delivery_notes")
     .insert({
@@ -79,7 +89,8 @@ export async function createPdnAction(
       supplier_name: company.name_ar,
       sor_id: sorId,
       category_id: categoryId,
-      amount: Number(amount.toFixed(2)),
+      amount: roundedAmount,
+      amount_in_words: amountInWords,
       supply_order_date: supplyOrderDate,
       storage_location: storageLocation,
       storage_location_id: rawStorageId,
@@ -97,9 +108,18 @@ export async function createPdnAction(
   }
 
   revalidatePath("/pdn");
+  revalidatePath("/pdn/new");
   revalidatePath(`/sor/${sorId}`);
   revalidatePath("/");
-  redirect(`/pdn/${data.id}`);
+  return {
+    error: null,
+    createdSummary: {
+      pdnNumber,
+      supplierName: company.name_ar,
+      amount: roundedAmount,
+      amountInWords,
+    },
+  };
 }
 
 export async function updatePdnAction(
@@ -168,6 +188,9 @@ export async function updatePdnAction(
     }
   }
 
+  const roundedAmount = Number(amount.toFixed(2));
+  const amountInWords = moneyToArabicWords(roundedAmount);
+
   const { error } = await supabase
     .from("priced_delivery_notes")
     .update({
@@ -177,7 +200,8 @@ export async function updatePdnAction(
       supplier_name: company.name_ar,
       sor_id: sorId,
       category_id: categoryId,
-      amount: Number(amount.toFixed(2)),
+      amount: roundedAmount,
+      amount_in_words: amountInWords,
       supply_order_date: supplyOrderDate,
       storage_location: storageLocation,
       storage_location_id: rawStorageId,

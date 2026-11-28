@@ -120,6 +120,11 @@ export default async function PdnDetailPage({
             <div className="mt-1 text-base font-bold text-[#0f4c81]">
               {formatMoney(pdn.amount)}
             </div>
+            {pdn.amount_in_words && (
+              <div className="mt-1 text-[11px] font-semibold text-slate-600">
+                {pdn.amount_in_words}
+              </div>
+            )}
           </div>
           <div className="detail-cell">
             <div className="detail-label">تاريخ أمر التوريد (الدور)</div>

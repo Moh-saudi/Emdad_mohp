@@ -1,12 +1,12 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import CascadingCategorySelect, {
-  type CategoryNode,
-} from "@/components/CascadingCategorySelect";
+import { useRouter } from "next/navigation";
+import { CheckCircle2 } from "lucide-react";
+import type { CategoryNode } from "@/components/CascadingCategorySelect";
 import type { PdnFormState } from "@/app/(app)/pdn/actions";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, moneyToArabicWords } from "@/lib/format";
 
 export interface SorOption {
   id: string;
@@ -62,9 +62,14 @@ export default function PdnForm({
   submitLabel,
   cancelHref,
 }: PdnFormProps) {
+  const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, {
     error: null,
+    createdSummary: null,
   });
+
+  const [formKey, setFormKey] = useState(0);
+  const [popupData, setPopupData] = useState<PdnFormState["createdSummary"]>(null);
 
   const [sorSearch, setSorSearch] = useState("");
   const [companySearch, setCompanySearch] = useState("");
@@ -90,6 +95,29 @@ export default function PdnForm({
   const [amountInput, setAmountInput] = useState(
     initialData?.amount !== undefined ? String(initialData.amount) : ""
   );
+
+  const resetForNextPdn = () => {
+    setPopupData(null);
+    setSorSearch("");
+    setCompanySearch("");
+    setStorageSearch("");
+    setSelectedStorageId("");
+    setSelectedCompanyId("");
+    setSelectedSorId(defaultSorId || "");
+    setAmountInput("");
+    setFormKey((k) => k + 1);
+    router.refresh();
+  };
+
+  useEffect(() => {
+    if (!state.createdSummary) return;
+    setPopupData(state.createdSummary);
+    const timer = setTimeout(() => {
+      resetForNextPdn();
+    }, 3000);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.createdSummary]);
 
   const filteredCompanies = useMemo(() => {
     const q = companySearch.trim().toLowerCase();
@@ -120,7 +148,6 @@ export default function PdnForm({
     [sors, selectedSorId]
   );
 
-  // When editing an existing PDN on the same SOR, available remaining includes its own current amount
   const effectiveRemaining = useMemo(() => {
     if (!selectedSor) return null;
     const base = Number(selectedSor.remaining_amount);
@@ -148,235 +175,286 @@ export default function PdnForm({
   }, [effectiveCategoryId, categoryNameMap]);
 
   const parsedAmount = parseFloat(amountInput);
+  const validPositiveAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
+  const amountInWords = validPositiveAmount
+    ? moneyToArabicWords(Number(parsedAmount.toFixed(2)))
+    : "";
   const exceedsRemaining =
     effectiveRemaining !== null &&
-    Number.isFinite(parsedAmount) &&
+    validPositiveAmount &&
     parsedAmount > effectiveRemaining;
 
   return (
-    <form
-      action={formAction}
-      className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
-    >
-      {state.error && (
-        <div className="alert-error" role="alert">
-          {state.error}
+    <>
+      {popupData && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
+          <div className="animate-fade-up w-full max-w-md rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-2xl space-y-4">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+              <CheckCircle2 className="h-7 w-7" />
+            </div>
+            <h3 className="text-lg font-bold text-slate-900">
+              تم حفظ إذن التسليم بنجاح
+            </h3>
+            <p className="text-sm leading-relaxed text-slate-700">
+              تم إضافة إذن رقم{" "}
+              <span className="font-bold text-[#0f4c81]">{popupData.pdnNumber}</span>{" "}
+              من شركة{" "}
+              <span className="font-bold text-slate-900">{popupData.supplierName}</span>{" "}
+              بإجمالي{" "}
+              <span className="font-bold text-emerald-700">
+                {formatMoney(popupData.amount)}
+              </span>
+            </p>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-900">
+              {popupData.amountInWords}
+            </div>
+            <div className="text-[11px] text-slate-400">
+              سيتم الانتقال تلقائياً لتسجيل إذن جديد خلال 3 ثوانٍ...
+            </div>
+            <button
+              type="button"
+              onClick={resetForNextPdn}
+              className="btn-primary w-full"
+            >
+              تسجيل إذن جديد الآن
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            رقم إذن التسليم المسعّر *
-          </label>
-          <input
-            name="pdn_number"
-            type="text"
-            required
-            dir="ltr"
-            defaultValue={initialData?.pdn_number || ""}
-            className="input-field text-left"
-            placeholder="مثال: PDN-2026-001"
-          />
-        </div>
+      <form key={formKey} action={formAction} className="card space-y-5">
+        {state.error && (
+          <div className="alert-error" role="alert">
+            {state.error}
+          </div>
+        )}
 
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            تاريخ إذن التسليم *
-          </label>
-          <input
-            name="pdn_date"
-            type="date"
-            required
-            dir="ltr"
-            defaultValue={initialData?.pdn_date || ""}
-            className="input-field text-left"
-          />
-        </div>
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          {/* 1. رقم الإذن */}
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              رقم إذن التسليم المسعّر *
+            </label>
+            <input
+              name="pdn_number"
+              type="text"
+              required
+              dir="ltr"
+              defaultValue={initialData?.pdn_number || ""}
+              className="input-field text-left"
+              placeholder="مثال: PDN-2026-001"
+            />
+          </div>
 
-        <div className="sm:col-span-2">
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            اسم الشركة / المورد *
-          </label>
+          {/* 2. تاريخ الإذن */}
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              تاريخ إذن التسليم *
+            </label>
+            <input
+              name="pdn_date"
+              type="date"
+              required
+              dir="ltr"
+              defaultValue={initialData?.pdn_date || ""}
+              className="input-field text-left"
+            />
+          </div>
+
+          {/* 3. تاريخ أمر التوريد */}
+          <div>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+              تاريخ أمر التوريد *
+            </label>
+            <input
+              name="supply_order_date"
+              type="date"
+              required
+              dir="ltr"
+              defaultValue={initialData?.supply_order_date || ""}
+              className="input-field text-left"
+            />
+          </div>
+
+          {/* 4. المخزن */}
           <div className="space-y-2">
+            <label className="block text-sm font-semibold text-slate-700">
+              المخزن (اختياري)
+            </label>
             <input
               type="text"
-              value={companySearch}
-              onChange={(e) => setCompanySearch(e.target.value)}
-              placeholder="ابحث باسم الشركة لتضييق القائمة..."
+              value={storageSearch}
+              onChange={(e) => setStorageSearch(e.target.value)}
+              placeholder="ابحث عن المخزن..."
               className="input-field"
             />
             <select
-              name="company_id"
-              required
-              value={selectedCompanyId}
-              onChange={(e) => setSelectedCompanyId(e.target.value)}
+              name="storage_location_id"
+              value={selectedStorageId}
+              onChange={(e) => setSelectedStorageId(e.target.value)}
               className="input-field"
             >
-              <option value="">اختر الشركة المعتمدة...</option>
-              {filteredCompanies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name_ar}
+              <option value="">غير محدد</option>
+              {filteredStorageLocations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name_ar} ({loc.location_type === "main" ? "رئيسي" : "فرعي"})
                 </option>
               ))}
             </select>
+          </div>
+
+          {/* 5. رقم طلب الإمداد + بياناته التلقائية */}
+          <div className="sm:col-span-2 space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
+            <label className="block text-sm font-semibold text-slate-800">
+              رقم طلب أمر الإمداد (SOR) *
+            </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={sorSearch}
+                onChange={(e) => setSorSearch(e.target.value)}
+                placeholder="ابحث برقم طلب أمر الإمداد..."
+                className="input-field bg-white"
+              />
+              <select
+                name="sor_id"
+                required
+                value={selectedSorId}
+                onChange={(e) => setSelectedSorId(e.target.value)}
+                className="input-field bg-white"
+              >
+                <option value="">اختر طلب أمر الإمداد...</option>
+                {filteredSors.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.sor_number} — المتبقي: {formatMoney(s.remaining_amount)}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <input type="hidden" name="category_id" value={effectiveCategoryId} />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="detail-cell bg-white">
+                <div className="detail-label">الفئة (تلقائي)</div>
+                <div className="detail-value text-xs">
+                  {resolvedCategoryPath || "—"}
+                </div>
+              </div>
+              <div className="detail-cell bg-white">
+                <div className="detail-label">مصدر التمويل (تلقائي)</div>
+                <div className="detail-value text-xs">
+                  {selectedSor?.funding_source === "self_funding"
+                    ? "التمويل الذاتي"
+                    : selectedSor
+                    ? "الخزانة"
+                    : "—"}
+                </div>
+              </div>
+              <div className="detail-cell bg-white">
+                <div className="detail-label">المتبقي المتاح على الطلب</div>
+                <div className="detail-value text-xs text-[#0f4c81]">
+                  {effectiveRemaining !== null ? formatMoney(effectiveRemaining) : "—"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 6. اسم الشركة */}
+          <div className="sm:col-span-2 space-y-2">
+            <label className="block text-sm font-semibold text-slate-700">
+              اسم الشركة / المورد *
+            </label>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={companySearch}
+                onChange={(e) => setCompanySearch(e.target.value)}
+                placeholder="ابحث باسم الشركة لتضييق القائمة..."
+                className="input-field"
+              />
+              <select
+                name="company_id"
+                required
+                value={selectedCompanyId}
+                onChange={(e) => setSelectedCompanyId(e.target.value)}
+                className="input-field"
+              >
+                <option value="">اختر الشركة المعتمدة...</option>
+                {filteredCompanies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name_ar}
+                  </option>
+                ))}
+              </select>
+            </div>
             {companies.length === 0 && (
               <p className="text-xs text-amber-700">
-                لا توجد شركات مضافة بعد — يرجى إضافة الشركات من لوحة الإدارة (الشركات والموردون).
+                لا توجد شركات مضافة بعد — يرجى إضافة الشركات من شاشة الشركات والموردين.
               </p>
             )}
           </div>
-        </div>
 
-        <div className="sm:col-span-2 space-y-2">
-          <label className="block text-sm font-semibold text-slate-700">
-            طلب أمر الإمداد (SOR) *
-          </label>
-          <input
-            type="text"
-            value={sorSearch}
-            onChange={(e) => setSorSearch(e.target.value)}
-            placeholder="ابحث برقم طلب أمر الإمداد..."
-            className="input-field"
-          />
-          <select
-            name="sor_id"
-            required
-            value={selectedSorId}
-            onChange={(e) => setSelectedSorId(e.target.value)}
-            className="input-field"
-          >
-            <option value="">اختر طلب أمر الإمداد...</option>
-            {filteredSors.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.sor_number} — المتبقي: {formatMoney(s.remaining_amount)}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            الفئة (مرتبطة بطلب أمر الإمداد تلقائياً)
-          </label>
-          <input type="hidden" name="category_id" value={effectiveCategoryId} />
-          <div className="input-field flex items-center bg-slate-100/80 text-slate-700">
-            {resolvedCategoryPath || "اختر طلب أمر الإمداد أولاً لتظهر الفئة تلقائياً"}
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            مصدر التمويل (مرتبط بطلب أمر الإمداد)
-          </label>
-          <div className="input-field flex items-center bg-slate-100/80 text-slate-700">
-            {selectedSor?.funding_source === "self_funding"
-              ? "التمويل الذاتي"
-              : selectedSor
-              ? "الخزانة"
-              : "اختر طلب أمر الإمداد أولاً"}
-          </div>
-        </div>
-
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            قيمة الإذن (ج.م) *
-          </label>
-          <input
-            name="amount"
-            type="number"
-            step="0.01"
-            min="0.01"
-            required
-            dir="ltr"
-            value={amountInput}
-            onChange={(e) => setAmountInput(e.target.value)}
-            className={`input-field text-left ${
-              exceedsRemaining ? "border-red-500 focus:border-red-500" : ""
-            }`}
-            placeholder="0.00"
-          />
-          {effectiveRemaining !== null && (
-            <div
-              className={`mt-1.5 text-xs font-semibold ${
-                exceedsRemaining ? "text-red-700" : "text-slate-600"
+          {/* 7. قيمة الإذن + التفقيط العربي المباشر */}
+          <div className="sm:col-span-2 space-y-2">
+            <label className="block text-sm font-semibold text-slate-700">
+              قيمة الإذن (ج.م) *
+            </label>
+            <input
+              name="amount"
+              type="number"
+              step="0.01"
+              min="0.01"
+              required
+              dir="ltr"
+              value={amountInput}
+              onChange={(e) => setAmountInput(e.target.value)}
+              className={`input-field text-left text-base font-bold ${
+                exceedsRemaining ? "border-red-500 focus:border-red-500" : ""
               }`}
-            >
-              المتبقي المتاح على الطلب: {formatMoney(effectiveRemaining)}
-              {exceedsRemaining && " — القيمة المدخلة تتجاوز المتبقي!"}
+              placeholder="0.00"
+            />
+            {amountInWords && (
+              <div className="rounded-xl border border-teal-200 bg-teal-50/70 px-3.5 py-2.5 text-xs font-bold text-teal-900">
+                القيمة بالحروف: {amountInWords}
+              </div>
+            )}
+            {exceedsRemaining && (
+              <div className="text-xs font-bold text-red-700">
+                تنبيه: القيمة المدخلة تتجاوز المتبقي المتاح على الطلب ({formatMoney(effectiveRemaining)})!
+              </div>
+            )}
+          </div>
+
+          {initialData && (
+            <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
+              <label className="mb-1.5 block text-sm font-semibold text-amber-900">
+                سبب التعديل *
+              </label>
+              <textarea
+                name="edit_reason"
+                rows={2}
+                required
+                minLength={3}
+                className="input-field bg-white"
+                placeholder="اذكر سبب تعديل بيانات إذن التسليم (إجباري للرقابة)..."
+              />
             </div>
           )}
         </div>
 
-        <div>
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            تاريخ أمر التوريد *
-          </label>
-          <input
-            name="supply_order_date"
-            type="date"
-            required
-            dir="ltr"
-            defaultValue={initialData?.supply_order_date || ""}
-            className="input-field text-left"
-          />
-        </div>
-
-        <div className="sm:col-span-2 space-y-2">
-          <label className="block text-sm font-semibold text-slate-700">
-            مكان التخزين (اختياري)
-          </label>
-          <input
-            type="text"
-            value={storageSearch}
-            onChange={(e) => setStorageSearch(e.target.value)}
-            placeholder="اكتب للبحث عن مكان التخزين (رئيسي / فرعي)..."
-            className="input-field"
-          />
-          <select
-            name="storage_location_id"
-            value={selectedStorageId}
-            onChange={(e) => setSelectedStorageId(e.target.value)}
-            className="input-field"
+        <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
+          <button
+            type="submit"
+            disabled={isPending || exceedsRemaining}
+            className="btn-primary"
           >
-            <option value="">غير محدد</option>
-            {filteredStorageLocations.map((loc) => (
-              <option key={loc.id} value={loc.id}>
-                {loc.name_ar} ({loc.location_type === "main" ? "رئيسي" : "فرعي"})
-              </option>
-            ))}
-          </select>
+            {isPending ? "جاري الحفظ..." : submitLabel}
+          </button>
+          <Link href={cancelHref} className="btn-secondary">
+            إلغاء
+          </Link>
         </div>
-
-        {initialData && (
-          <div className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-            <label className="mb-1.5 block text-sm font-semibold text-amber-900">
-              سبب التعديل *
-            </label>
-            <textarea
-              name="edit_reason"
-              rows={2}
-              required
-              minLength={3}
-              className="input-field bg-white"
-              placeholder="اذكر سبب تعديل بيانات إذن التسليم (إجباري للرقابة)..."
-            />
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
-        <button
-          type="submit"
-          disabled={isPending || exceedsRemaining}
-          className="btn-primary"
-        >
-          {isPending ? "جاري الحفظ..." : submitLabel}
-        </button>
-        <Link href={cancelHref} className="btn-secondary">
-          إلغاء
-        </Link>
-      </div>
-    </form>
+      </form>
+    </>
   );
 }

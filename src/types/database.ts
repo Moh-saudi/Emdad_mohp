@@ -354,6 +354,7 @@ export interface Database {
           sor_id: string;
           category_id: string;
           amount: number;
+          amount_in_words: string | null;
           supply_order_date: string;
           storage_location: "main" | "branch" | null;
           storage_location_id: string | null;
@@ -379,6 +380,7 @@ export interface Database {
           sor_id: string;
           category_id: string;
           amount: number;
+          amount_in_words: string | null;
           supply_order_date: string;
           storage_location?: "main" | "branch" | null;
           storage_location_id?: string | null;
@@ -395,6 +397,7 @@ export interface Database {
           sor_id?: string;
           category_id?: string;
           amount?: number;
+          amount_in_words?: string | null;
           supply_order_date?: string;
           storage_location?: "main" | "branch" | null;
           storage_location_id?: string | null;
