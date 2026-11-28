@@ -55,15 +55,15 @@ from public.priced_delivery_notes
 where trim(coalesce(supplier_name, '')) <> ''
 on conflict (lower(trim(name_ar))) do nothing;
 
-do $$
-begin
-  perform set_config('emdad.internal', '1', true);
-  update public.priced_delivery_notes pdn
-  set company_id = c.id
-  from public.companies c
-  where pdn.company_id is null
-    and lower(trim(pdn.supplier_name)) = lower(trim(c.name_ar));
-end $$;
+alter table public.priced_delivery_notes disable trigger trg_guard_pdn_changes;
+
+update public.priced_delivery_notes pdn
+set company_id = c.id
+from public.companies c
+where pdn.company_id is null
+  and lower(trim(pdn.supplier_name)) = lower(trim(c.name_ar));
+
+alter table public.priced_delivery_notes enable trigger trg_guard_pdn_changes;
 
 -- منع تكرار رقم طلب الإمداد ورقم الإذن المسعّر (غير حساس لحالة الأحرف والمسافات)
 create unique index if not exists sor_number_ci_unique_idx
