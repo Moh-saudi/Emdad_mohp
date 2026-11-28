@@ -167,15 +167,41 @@ export default async function PaymentsListPage({
                   label: row.status,
                   cls: "bg-slate-100 text-slate-700",
                 };
+                const isManual = row.selection_mode === "manual";
+                const isCancelled = row.status === "cancelled";
                 return (
-                  <tr key={row.id}>
+                  <tr
+                    key={row.id}
+                    className={
+                      isCancelled
+                        ? "bg-rose-50/60"
+                        : isManual
+                        ? "bg-amber-50/75 hover:bg-amber-100/60"
+                        : undefined
+                    }
+                  >
                     <td>
-                      <Link
-                        href={`/payments/${row.id}`}
-                        className="font-bold text-[#0f4c81] hover:underline"
-                      >
-                        #{row.payment_number}
-                      </Link>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Link
+                          href={`/payments/${row.id}`}
+                          className="font-bold text-[#0f4c81] hover:underline"
+                        >
+                          #{row.payment_number}
+                        </Link>
+                        {isManual && (
+                          <span
+                            title={row.selection_reason || "تجميعة يدوية"}
+                            className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                          >
+                            تجميعة يدوية
+                          </span>
+                        )}
+                      </div>
+                      {isManual && row.selection_reason && (
+                        <div className="mt-0.5 text-[11px] font-semibold text-amber-800">
+                          {row.selection_reason}
+                        </div>
+                      )}
                     </td>
                     <td>
                       {st

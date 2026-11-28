@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";
 import { filterTreeWithAncestors, getExpandedUserScope } from "@/lib/scoping";
 import SorForm from "@/components/SorForm";
+import BackButton from "@/components/BackButton";
 import { createSorAction } from "../actions";
 
 export default async function NewSorPage() {
@@ -37,11 +38,14 @@ export default async function NewSorPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">تسجيل طلب أمر إمداد جديد</h1>
-        <p className="text-sm text-slate-500">
-          إدخال بيانات طلب أمر الإمداد المعتمد على نظام الهيئة المصرية للشراء الموحد
-        </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <BackButton fallbackHref="/sor" />
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">تسجيل طلب أمر إمداد جديد</h1>
+          <p className="text-sm text-slate-500">
+            إدخال بيانات طلب أمر الإمداد المعتمد على نظام الهيئة المصرية للشراء الموحد
+          </p>
+        </div>
       </div>
 
       <SorForm

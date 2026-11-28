@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";
 import { filterTreeWithAncestors, getExpandedUserScope } from "@/lib/scoping";
 import PdnForm from "@/components/PdnForm";
+import BackButton from "@/components/BackButton";
 import { createPdnAction } from "../actions";
 
 export default async function NewPdnPage({
@@ -65,11 +66,14 @@ export default async function NewPdnPage({
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">تسجيل إذن تسليم مسعّر جديد</h1>
-        <p className="text-sm text-slate-500">
-          ربط إذن التسليم بطلب أمر إمداد وتحديد تاريخ أمر التوريد
-        </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <BackButton fallbackHref="/pdn" />
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">تسجيل إذن تسليم مسعّر جديد</h1>
+          <p className="text-sm text-slate-500">
+            ربط إذن التسليم بطلب أمر إمداد وتحديد تاريخ أمر التوريد
+          </p>
+        </div>
       </div>
 
       <PdnForm

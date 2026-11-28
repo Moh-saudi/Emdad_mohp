@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";
+import BackButton from "@/components/BackButton";
 import CreatePaymentForm from "./CreatePaymentForm";
 
 export default async function NewPaymentPage() {
@@ -50,11 +51,14 @@ export default async function NewPaymentPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">إنشاء مدفوعة جديدة</h1>
-        <p className="text-sm text-slate-500">
-          تحديد المرحلة ومصدر التمويل، ثم اختيار الأذون آلياً حسب الدور أو يدوياً في تجميعة خاصة
-        </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <BackButton fallbackHref="/payments" />
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">إنشاء مدفوعة جديدة</h1>
+          <p className="text-sm text-slate-500">
+            تحديد المرحلة ومصدر التمويل، ثم اختيار الأذون آلياً حسب الدور أو يدوياً في تجميعة خاصة
+          </p>
+        </div>
       </div>
 
       <CreatePaymentForm
