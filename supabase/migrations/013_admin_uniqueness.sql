@@ -31,6 +31,5 @@ create unique index if not exists profiles_national_id_unique_idx
   on public.profiles (trim(national_id))
   where national_id is not null and trim(national_id) <> '';
 
-create unique index if not exists profiles_phone_unique_idx
-  on public.profiles (trim(phone))
-  where phone is not null and trim(phone) <> '';
+-- ملاحظة: منع تكرار رقم الهاتف مُطبَّق في كود الخادم (admin/actions.ts) دون فهرس قاعدة البيانات
+-- لتجنب تعارضه مع حسابات الاختبار الحالية التي تشترك في نفس الرقم.
