@@ -37,6 +37,15 @@ export interface DonutSegment {
   dotCls: string;
 }
 
+export interface MajorCategoryItem {
+  id: string;
+  name: string;
+  count: number;
+  sorAmount: number;
+  pdnAmount: number;
+  remainingAmount: number;
+}
+
 export interface BentoKpiItem {
   id: string;
   title: string;
@@ -71,6 +80,7 @@ interface AnimatedBentoDashboardProps {
   donutTitle: string;
   donutSubtitle: string;
   donutCenterLabel: string;
+  majorCategories: MajorCategoryItem[];
   kpis: BentoKpiItem[];
 }
 
@@ -144,12 +154,16 @@ export default function AnimatedBentoDashboard({
   donutTitle,
   donutSubtitle,
   donutCenterLabel,
+  majorCategories,
   kpis,
 }: AnimatedBentoDashboardProps) {
   const [range, setRange] = useState<3 | 6 | 12>(6);
   const [metric, setMetric] = useState<"sorAmount" | "pdnAmount" | "paidAmount">(
     "pdnAmount"
   );
+  const [catMetric, setCatMetric] = useState<
+    "sorAmount" | "pdnAmount" | "remainingAmount"
+  >("sorAmount");
   const [hoveredBar, setHoveredBar] = useState<string | null>(null);
   const [activeDonutId, setActiveDonutId] = useState<string | null>(null);
 
@@ -514,6 +528,145 @@ export default function AnimatedBentoDashboard({
           </div>
         </section>
       </div>
+
+      {/* Major Categories Breakdown Chart */}
+      <section
+        className="animate-fade-up rounded-3xl border border-slate-200/90 bg-white/95 p-6 shadow-sm"
+        style={{ animationDelay: "140ms" }}
+      >
+        {(() => {
+          const sortedCats = [...majorCategories].sort(
+            (a, b) => b[catMetric] - a[catMetric]
+          );
+          const totalCatVal = sortedCats.reduce(
+            (sum, c) => sum + c[catMetric],
+            0
+          );
+          const maxCatVal = Math.max(1, ...sortedCats.map((c) => c[catMetric]));
+          const barGrad =
+            catMetric === "sorAmount"
+              ? "from-[#0f4c81] to-[#0d9488]"
+              : catMetric === "pdnAmount"
+              ? "from-teal-600 to-emerald-500"
+              : "from-amber-500 to-orange-400";
+
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#0f4c81]/10 text-[#0f4c81]">
+                    <Layers className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      توزيع المبالغ حسب الفئات الكبرى
+                    </h2>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      تجميع الفئات الفرعية تحت الفئة الرئيسية • الإجمالي:{" "}
+                      <span className="font-bold text-[#0f4c81] tabular-nums">
+                        {formatMoney(totalCatVal)}
+                      </span>
+                    </p>
+                  </div>
+                </div>
+
+                <div className="inline-flex rounded-xl bg-slate-100 p-1 text-xs">
+                  {(
+                    [
+                      { key: "sorAmount", label: "إجمالي الطلبات" },
+                      { key: "pdnAmount", label: "الأذون المسجّلة" },
+                      { key: "remainingAmount", label: "المتبقي" },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.key}
+                      type="button"
+                      onClick={() => setCatMetric(m.key)}
+                      className={`cursor-pointer rounded-lg px-2.5 py-1 font-semibold transition ${
+                        catMetric === m.key
+                          ? "bg-white text-[#0f4c81] shadow-xs"
+                          : "text-slate-500 hover:text-slate-800"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {sortedCats.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500">
+                  لا توجد بيانات للفئات الكبرى ضمن الفلتر المحدد
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                  {sortedCats.map((cat) => {
+                    const val = cat[catMetric];
+                    const sharePct =
+                      totalCatVal > 0 ? (val / totalCatVal) * 100 : 0;
+                    const barWidth =
+                      val > 0 ? Math.max(4, (val / maxCatVal) * 100) : 0;
+                    const coveragePct =
+                      cat.sorAmount > 0
+                        ? Math.min(100, (cat.pdnAmount / cat.sorAmount) * 100)
+                        : 0;
+
+                    return (
+                      <Link
+                        key={cat.id}
+                        href={
+                          cat.id !== "uncategorized"
+                            ? `/sor?category_id=${cat.id}`
+                            : "/sor"
+                        }
+                        className="group flex flex-col gap-2 rounded-2xl border border-slate-100 bg-slate-50/40 p-3.5 transition-all hover:border-slate-200 hover:bg-white hover:shadow-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="truncate text-sm font-bold text-slate-900 group-hover:text-[#0f4c81]">
+                              {cat.name}
+                            </span>
+                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                              {cat.count} طلب
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="rounded-lg bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-[#0f4c81] tabular-nums">
+                              {sharePct.toFixed(1)}%
+                            </span>
+                            <span className="text-sm font-extrabold text-slate-900 tabular-nums">
+                              {formatMoney(val)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                          <div
+                            className={`h-full rounded-full bg-gradient-to-l ${barGrad} transition-all duration-500`}
+                            style={{ width: `${barWidth}%` }}
+                          />
+                        </div>
+
+                        <div className="flex items-center justify-between text-[11px] text-slate-500">
+                          <span>
+                            تغطية الأذون:{" "}
+                            <strong className="text-teal-700 tabular-nums">
+                              {coveragePct.toFixed(1)}%
+                            </strong>
+                          </span>
+                          <span className="tabular-nums">
+                            متبقي: {formatMoney(cat.remainingAmount)}
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </section>
 
       {/* Bottom Bento KPI Grid (8 Animated Cards) */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

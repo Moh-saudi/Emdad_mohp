@@ -559,7 +559,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     .sort((a, b) => b.total - a.total)
     .slice(0, 8);
 
-  // Categories breakdown
+  // Categories breakdown (detailed)
   const catNameById = new Map((categories || []).map((c) => [c.id, c.name_ar]));
   const catAgg = new Map<string, { name: string; count: number; total: number }>();
   for (const s of sorList) {
@@ -572,6 +572,54 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const categoryChartRows = Array.from(catAgg.values())
     .sort((a, b) => b.total - a.total)
     .slice(0, 8);
+
+  // Major (root) categories rolled up by amounts
+  const categoryById = new Map((categories || []).map((c) => [c.id, c]));
+  const getRootCategory = (catId: string | null | undefined) => {
+    let cur = catId ? categoryById.get(catId) : undefined;
+    const seen = new Set<string>();
+    while (cur?.parent_id && !seen.has(cur.id)) {
+      seen.add(cur.id);
+      const parent = categoryById.get(cur.parent_id);
+      if (!parent) break;
+      cur = parent;
+    }
+    return cur;
+  };
+
+  const majorCatAgg = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      count: number;
+      sorAmount: number;
+      pdnAmount: number;
+      remainingAmount: number;
+    }
+  >();
+
+  for (const s of sorList) {
+    const rootCat = getRootCategory(s.category_id);
+    const id = rootCat?.id || "uncategorized";
+    const name = rootCat?.name_ar || "غير محدد";
+    const cur = majorCatAgg.get(id) || {
+      id,
+      name,
+      count: 0,
+      sorAmount: 0,
+      pdnAmount: 0,
+      remainingAmount: 0,
+    };
+    cur.count += 1;
+    cur.sorAmount += Number(s.total_amount || 0);
+    cur.pdnAmount += Number(s.covered_amount || 0);
+    cur.remainingAmount += Number(s.remaining_amount || 0);
+    majorCatAgg.set(id, cur);
+  }
+  const majorCategoryRows = Array.from(majorCatAgg.values()).sort(
+    (a, b) => b.sorAmount - a.sorAmount
+  );
 
   const todayFormatted = new Intl.DateTimeFormat("ar-EG", {
     weekday: "long",
@@ -610,6 +658,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         donutTitle="توزيع الموقف المالي"
         donutSubtitle="نسبة كل مرحلة من إجمالي المنظومة"
         donutCenterLabel="الإجمالي"
+        majorCategories={majorCategoryRows}
         kpis={bentoKpis}
       />
 
