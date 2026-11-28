@@ -163,17 +163,22 @@ export default function AnimatedBentoDashboard({
     return Math.max(1, ...vals);
   }, [visibleBars, metric]);
 
-  const barPeriodTotal = useMemo(
-    () => visibleBars.reduce((sum, b) => sum + b[metric], 0),
-    [visibleBars, metric]
-  );
-
   const countKey =
     metric === "sorAmount"
       ? "sorCount"
       : metric === "pdnAmount"
       ? "pdnCount"
       : "paidCount";
+
+  const maxBarCount = useMemo(() => {
+    const cnts = visibleBars.map((b) => b[countKey]);
+    return Math.max(1, ...cnts);
+  }, [visibleBars, countKey]);
+
+  const barPeriodTotal = useMemo(
+    () => visibleBars.reduce((sum, b) => sum + b[metric], 0),
+    [visibleBars, metric]
+  );
 
   const barPeriodCount = useMemo(
     () => visibleBars.reduce((sum, b) => sum + b[countKey], 0),
@@ -309,12 +314,50 @@ export default function AnimatedBentoDashboard({
             </div>
           </div>
 
-          {/* Bars Canvas */}
-          <div className="mt-6 flex h-56 items-end justify-between gap-2 sm:gap-3">
+          {/* Legend */}
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-600">
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-xs bg-[#0f4c81]" />
+              <span>القيمة المالية (أعمدة)</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-teal-600 ring-2 ring-teal-200" />
+              <span>العدد (خط الاتجاه)</span>
+            </div>
+          </div>
+
+          {/* Combo Bar + Line Canvas */}
+          <div className="relative mt-4 flex h-52 items-end justify-between gap-2 sm:gap-3">
+            {/* Count Trend Line Overlay (RTL-aligned) */}
+            <svg
+              viewBox="0 0 1000 160"
+              preserveAspectRatio="none"
+              className="pointer-events-none absolute inset-x-0 bottom-6 h-40 w-full overflow-visible"
+            >
+              <polyline
+                fill="none"
+                stroke="#0d9488"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+                points={visibleBars
+                  .map((bar, idx) => {
+                    const cnt = bar[countKey];
+                    const cPct = cnt === 0 ? 8 : 14 + (cnt / maxBarCount) * 72;
+                    const x = 1000 - ((idx + 0.5) / visibleBars.length) * 1000;
+                    const y = 160 - (cPct / 100) * 160;
+                    return `${x},${y}`;
+                  })
+                  .join(" ")}
+              />
+            </svg>
+
             {visibleBars.map((bar, idx) => {
               const val = bar[metric];
               const cnt = bar[countKey];
               const pct = Math.max(4, Math.round((val / maxBarValue) * 100));
+              const cPct = cnt === 0 ? 8 : 14 + (cnt / maxBarCount) * 72;
               const isLast = idx === visibleBars.length - 1;
               const isHovered = hoveredBar === bar.key;
 
@@ -323,24 +366,21 @@ export default function AnimatedBentoDashboard({
                   key={`${bar.key}-${metric}-${range}`}
                   onMouseEnter={() => setHoveredBar(bar.key)}
                   onMouseLeave={() => setHoveredBar(null)}
-                  className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                  className="group relative flex h-full flex-1 flex-col items-center justify-end gap-2"
                 >
                   {/* Hover Tooltip */}
                   <div
-                    className={`pointer-events-none absolute -top-3 z-10 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white shadow-md transition-all duration-150 ${
+                    className={`pointer-events-none absolute -top-2 z-20 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white shadow-md transition-all duration-150 ${
                       isHovered
                         ? "translate-y-0 opacity-100"
                         : "translate-y-1 opacity-0"
                     }`}
                   >
-                    {formatMoney(val)} ({cnt})
+                    {formatMoney(val)} • {cnt} سجل
                   </div>
 
-                  <span className="text-[10px] font-bold text-slate-500">
-                    {cnt > 0 ? cnt : ""}
-                  </span>
-
-                  <div className="flex h-40 w-full items-end justify-center">
+                  <div className="relative flex h-40 w-full items-end justify-center">
+                    {/* Value Bar */}
                     <div
                       style={{
                         height: `${val === 0 ? 4 : pct}%`,
@@ -352,6 +392,18 @@ export default function AnimatedBentoDashboard({
                           : "bg-sky-200/80 group-hover:bg-sky-400"
                       }`}
                     />
+
+                    {/* Count Line Node */}
+                    <div
+                      style={{ bottom: `${cPct}%` }}
+                      className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 translate-y-1/2 flex flex-col items-center"
+                    >
+                      <span
+                        className={`h-3 w-3 rounded-full border-2 border-white shadow-xs transition-transform ${
+                          cnt > 0 ? "bg-teal-600" : "bg-slate-300"
+                        } ${isHovered ? "scale-125" : ""}`}
+                      />
+                    </div>
                   </div>
 
                   <span
