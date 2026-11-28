@@ -9,6 +9,9 @@ export async function changeOwnPasswordAction(
   confirmPassword: string
 ): Promise<{ error: string | null }> {
   const user = await requireAuth();
+  if (user.role !== "admin") {
+    return { error: "تغيير كلمة المرور يتم من خلال مدير النظام فقط" };
+  }
 
   if (!newPassword || newPassword.length < 8) {
     return { error: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل" };

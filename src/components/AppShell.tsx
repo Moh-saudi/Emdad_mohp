@@ -413,21 +413,23 @@ export default function AppShell({ user, children }: AppShellProps) {
                 </div>
 
                 <div className="space-y-1 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setProfileOpen(false);
-                      setPwdError(null);
-                      setPwdSuccess(null);
-                      setNewPwd("");
-                      setConfirmPwd("");
-                      setPwdModalOpen(true);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-                  >
-                    <KeyRound className="h-4 w-4 text-teal-700" />
-                    <span>تغيير كلمة المرور</span>
-                  </button>
+                  {user.role === "admin" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileOpen(false);
+                        setPwdError(null);
+                        setPwdSuccess(null);
+                        setNewPwd("");
+                        setConfirmPwd("");
+                        setPwdModalOpen(true);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+                    >
+                      <KeyRound className="h-4 w-4 text-teal-700" />
+                      <span>تغيير كلمة المرور</span>
+                    </button>
+                  )}
 
                   <form action={logoutAction}>
                     <button
@@ -535,8 +537,8 @@ export default function AppShell({ user, children }: AppShellProps) {
         <main className="flex-1 min-w-0 p-4 sm:p-6">{children}</main>
       </div>
 
-      {/* Self-Service Change Password Modal */}
-      {pwdModalOpen && (
+      {/* Self-Service Change Password Modal (Admin only) */}
+      {pwdModalOpen && user.role === "admin" && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <form
             onSubmit={async (e) => {
