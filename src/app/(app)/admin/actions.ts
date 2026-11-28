@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireActionPermission } from "@/lib/auth-server";
 import { parseSupabaseError } from "@/lib/errors";
 import { encryptForAdmin } from "@/lib/crypto";
+import { normalizeArabicText } from "@/lib/format";
 import type { UserRole } from "@/lib/roles";
 import type { TechnicalBodyLevel } from "@/lib/org-levels";
 
@@ -43,6 +44,20 @@ export async function addTechnicalBodyAction(
   const code = `TB-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
   const supabase = await createClient();
+  const { data: existingBodies } = await supabase
+    .from("technical_bodies")
+    .select("id, parent_id, name_ar");
+  const normName = normalizeArabicText(nameAr);
+  if (
+    (existingBodies || []).some(
+      (b) =>
+        (b.parent_id || null) === parentId &&
+        normalizeArabicText(b.name_ar) === normName
+    )
+  ) {
+    return { error: "اسم الجهة الفنية مسجل من قبل في نفس المستوى" };
+  }
+
   const { error } = await supabase.from("technical_bodies").insert({
     parent_id: parentId,
     body_level: bodyLevel,
@@ -67,6 +82,26 @@ export async function updateTechnicalBodyAction(
 
   if (!nameAr.trim()) return { error: "الاسم مطلوب" };
   const supabase = await createClient();
+  const { data: currentBody } = await supabase
+    .from("technical_bodies")
+    .select("parent_id")
+    .eq("id", id)
+    .single();
+  const { data: existingBodies } = await supabase
+    .from("technical_bodies")
+    .select("id, parent_id, name_ar");
+  const normName = normalizeArabicText(nameAr);
+  if (
+    (existingBodies || []).some(
+      (b) =>
+        b.id !== id &&
+        (b.parent_id || null) === (currentBody?.parent_id || null) &&
+        normalizeArabicText(b.name_ar) === normName
+    )
+  ) {
+    return { error: "اسم الجهة الفنية مسجل من قبل في نفس المستوى" };
+  }
+
   const { error } = await supabase
     .from("technical_bodies")
     .update({ name_ar: nameAr.trim() })
@@ -142,6 +177,20 @@ export async function addCategoryAction(
   const code = `CAT-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
 
   const supabase = await createClient();
+  const { data: existingCats } = await supabase
+    .from("categories")
+    .select("id, parent_id, name_ar");
+  const normCat = normalizeArabicText(nameAr);
+  if (
+    (existingCats || []).some(
+      (c) =>
+        (c.parent_id || null) === parentId &&
+        normalizeArabicText(c.name_ar) === normCat
+    )
+  ) {
+    return { error: "اسم الفئة مسجل من قبل في نفس المستوى" };
+  }
+
   const { error } = await supabase
     .from("categories")
     .insert({ parent_id: parentId, code, name_ar: nameAr });
@@ -163,6 +212,26 @@ export async function renameCategoryAction(
 
   if (!nameAr.trim()) return { error: "الاسم مطلوب" };
   const supabase = await createClient();
+  const { data: currentCat } = await supabase
+    .from("categories")
+    .select("parent_id")
+    .eq("id", id)
+    .single();
+  const { data: existingCats } = await supabase
+    .from("categories")
+    .select("id, parent_id, name_ar");
+  const normCat = normalizeArabicText(nameAr);
+  if (
+    (existingCats || []).some(
+      (c) =>
+        c.id !== id &&
+        (c.parent_id || null) === (currentCat?.parent_id || null) &&
+        normalizeArabicText(c.name_ar) === normCat
+    )
+  ) {
+    return { error: "اسم الفئة مسجل من قبل في نفس المستوى" };
+  }
+
   const { error } = await supabase
     .from("categories")
     .update({ name_ar: nameAr.trim() })
@@ -317,6 +386,23 @@ export async function createUserAction(
   }
 
   const adminClient = createAdminClient();
+  const { data: existingProfiles } = await adminClient
+    .from("profiles")
+    .select("id, email, national_id, phone");
+
+  const normEmail = email.trim().toLowerCase();
+  for (const p of existingProfiles || []) {
+    if (p.email && p.email.trim().toLowerCase() === normEmail) {
+      return { error: "البريد الإلكتروني مسجل لمستخدم آخر ولا يمكن تكراره" };
+    }
+    if (nationalId && p.national_id && p.national_id.trim() === nationalId) {
+      return { error: "الرقم القومي مسجل لمستخدم آخر ولا يمكن تكراره" };
+    }
+    if (phone && p.phone && p.phone.trim() === phone) {
+      return { error: "رقم الهاتف مسجل لمستخدم آخر ولا يمكن تكراره" };
+    }
+  }
+
   const { data: createdAuth, error: authError } =
     await adminClient.auth.admin.createUser({
       email,
@@ -407,6 +493,23 @@ export async function updateUserDetailsAction(
 
   const adminClient = createAdminClient();
   const supabase = await createClient();
+
+  const { data: existingProfiles } = await adminClient
+    .from("profiles")
+    .select("id, email, national_id, phone");
+  const normEmail = email ? email.trim().toLowerCase() : null;
+  for (const p of existingProfiles || []) {
+    if (p.id === targetUserId) continue;
+    if (normEmail && p.email && p.email.trim().toLowerCase() === normEmail) {
+      return { error: "البريد الإلكتروني مسجل لمستخدم آخر ولا يمكن تكراره" };
+    }
+    if (nationalId && p.national_id && p.national_id.trim() === nationalId) {
+      return { error: "الرقم القومي مسجل لمستخدم آخر ولا يمكن تكراره" };
+    }
+    if (phone && p.phone && p.phone.trim() === phone) {
+      return { error: "رقم الهاتف مسجل لمستخدم آخر ولا يمكن تكراره" };
+    }
+  }
 
   if (newPassword || email) {
     const authUpdate: { password?: string; email?: string; email_confirm?: boolean } = {};

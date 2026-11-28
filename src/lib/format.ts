@@ -206,3 +206,15 @@ export function moneyToArabicWords(amount: number | string): string {
   }
   return `${result} فقط لا غير`;
 }
+
+// توحيد النص العربي للمقارنة ومنع التكرار (أ/إ/آ -> ا، ة -> ه، ى -> ي، توحيد المسافات)
+export function normalizeArabicText(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/[\u064B-\u065F]/g, "");
+}

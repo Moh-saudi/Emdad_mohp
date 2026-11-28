@@ -4,9 +4,35 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireActionPermission } from "@/lib/auth-server";
 import { parseSupabaseError } from "@/lib/errors";
+import { normalizeArabicText } from "@/lib/format";
 
 export interface CompanyActionState {
   error: string | null;
+}
+
+async function checkCompanyDuplicate(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  nameAr: string,
+  taxNumber: string | null,
+  excludeId?: string
+): Promise<string | null> {
+  const { data: existing } = await supabase
+    .from("companies")
+    .select("id, name_ar, tax_number");
+
+  const normName = normalizeArabicText(nameAr);
+  const normTax = taxNumber ? taxNumber.trim().toLowerCase() : null;
+
+  for (const row of existing || []) {
+    if (excludeId && row.id === excludeId) continue;
+    if (normalizeArabicText(row.name_ar) === normName) {
+      return "اسم الشركة مسجل من قبل ولا يمكن تكراره";
+    }
+    if (normTax && row.tax_number && row.tax_number.trim().toLowerCase() === normTax) {
+      return "السجل الضريبي مسجل لشركة أخرى ولا يمكن تكراره";
+    }
+  }
+  return null;
 }
 
 export async function addCompanyAction(
@@ -28,6 +54,11 @@ export async function addCompanyAction(
   }
 
   const supabase = await createClient();
+  const dupError = await checkCompanyDuplicate(supabase, nameAr, taxNumber);
+  if (dupError) {
+    return { error: dupError };
+  }
+
   const { error } = await supabase.from("companies").insert({
     name_ar: nameAr,
     tax_number: taxNumber,
@@ -64,6 +95,16 @@ export async function updateCompanyAction(
   }
 
   const supabase = await createClient();
+  const dupError = await checkCompanyDuplicate(
+    supabase,
+    trimmed,
+    taxNumber.trim() || null,
+    id
+  );
+  if (dupError) {
+    return { error: dupError };
+  }
+
   const { error } = await supabase
     .from("companies")
     .update({
