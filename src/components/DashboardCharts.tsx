@@ -1,5 +1,18 @@
-import { TrendingUp, PieChart, Building2 } from "lucide-react";
+import { TrendingUp, PieChart, Building2, CalendarDays, Layers } from "lucide-react";
 import { formatMoney, formatPercent } from "@/lib/format";
+
+interface DailyPdnPoint {
+  date: string;
+  label: string;
+  count: number;
+  amount: number;
+}
+
+interface AggChartRow {
+  name: string;
+  count: number;
+  total: number;
+}
 
 interface BodyChartRow {
   id: string;
@@ -22,6 +35,9 @@ interface DashboardChartsProps {
   treasuryAmount: number;
   selfFundingAmount: number;
   bodyRows: BodyChartRow[];
+  dailyPdnSeries?: DailyPdnPoint[];
+  companyRows?: AggChartRow[];
+  categoryRows?: AggChartRow[];
 }
 
 export default function DashboardCharts({
@@ -35,6 +51,9 @@ export default function DashboardCharts({
   treasuryAmount,
   selfFundingAmount,
   bodyRows,
+  dailyPdnSeries = [],
+  companyRows = [],
+  categoryRows = [],
 }: DashboardChartsProps) {
   const pdnCoveragePct =
     totalSorValue > 0 ? Math.min(100, (totalPdnRecorded / totalSorValue) * 100) : 0;
@@ -255,7 +274,7 @@ export default function DashboardCharts({
                         [{b.level}] {b.name}
                       </span>
                       <span className="shrink-0 font-bold text-teal-800">
-                        {formatPercent(b.pct)} ({formatMoney(b.covered)})
+                        {formatPercent(b.pct)} ({formatMoney(b.total)})
                       </span>
                     </div>
                     <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -267,6 +286,143 @@ export default function DashboardCharts({
                   </div>
                 );
               })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* 3. Daily PDN Count + Companies + Categories */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* Daily PDNs Count */}
+        <section className="card space-y-4 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="h-5 w-5 text-[#0f4c81]" />
+              <h2 className="text-base font-bold text-slate-900">
+                الأذون المسجلة يومياً (آخر 14 يوماً)
+              </h2>
+            </div>
+            <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-bold text-[#0f4c81]">
+              {dailyPdnSeries.reduce((s, d) => s + d.count, 0)} إذن
+            </span>
+          </div>
+
+          <div className="flex h-40 items-end justify-between gap-1.5 pt-4">
+            {(() => {
+              const maxCnt = Math.max(1, ...dailyPdnSeries.map((d) => d.count));
+              return dailyPdnSeries.map((d, idx) => {
+                const hPct = d.count === 0 ? 5 : Math.max(12, Math.round((d.count / maxCnt) * 100));
+                return (
+                  <div
+                    key={d.date}
+                    title={`${d.label}: ${d.count} إذن — ${formatMoney(d.amount)}`}
+                    className="group flex h-full flex-1 flex-col items-center justify-end gap-1.5"
+                  >
+                    <span className="text-[10px] font-bold text-slate-600">
+                      {d.count > 0 ? d.count : ""}
+                    </span>
+                    <div className="flex h-28 w-full items-end">
+                      <div
+                        style={{ height: `${hPct}%`, animationDelay: `${idx * 30}ms` }}
+                        className={`animate-bar-grow w-full rounded-t-md transition-colors ${
+                          d.count > 0
+                            ? "bg-gradient-to-t from-[#0f4c81] to-sky-400"
+                            : "bg-slate-100"
+                        }`}
+                      />
+                    </div>
+                    <span className="text-[9px] text-slate-400 -rotate-45 origin-center">
+                      {d.label}
+                    </span>
+                  </div>
+                );
+              });
+            })()}
+          </div>
+        </section>
+
+        {/* Top Companies */}
+        <section className="card space-y-4 p-5">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-5 w-5 text-emerald-700" />
+            <h2 className="text-base font-bold text-slate-900">
+              توزيع الأذون حسب الشركات
+            </h2>
+          </div>
+
+          {companyRows.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">
+              لا توجد أذون شركات مسجلة
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {(() => {
+                const maxCo = Math.max(1, ...companyRows.map((c) => c.total));
+                return companyRows.map((c) => {
+                  const pct = Math.max(4, Math.round((c.total / maxCo) * 100));
+                  return (
+                    <div key={c.name} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-800 truncate">
+                          {c.name} ({c.count})
+                        </span>
+                        <span className="shrink-0 font-bold text-emerald-700">
+                          {formatMoney(c.total)}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-emerald-600 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          )}
+        </section>
+
+        {/* Top Categories */}
+        <section className="card space-y-4 p-5">
+          <div className="flex items-center gap-2">
+            <Layers className="h-5 w-5 text-amber-700" />
+            <h2 className="text-base font-bold text-slate-900">
+              توزيع الطلبات حسب الفئات
+            </h2>
+          </div>
+
+          {categoryRows.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-500">
+              لا توجد فئات مسجلة
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {(() => {
+                const maxCat = Math.max(1, ...categoryRows.map((c) => c.total));
+                return categoryRows.map((c) => {
+                  const pct = Math.max(4, Math.round((c.total / maxCat) * 100));
+                  return (
+                    <div key={c.name} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-800 truncate">
+                          {c.name} ({c.count} طلب)
+                        </span>
+                        <span className="shrink-0 font-bold text-amber-700">
+                          {formatMoney(c.total)}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="h-full rounded-full bg-amber-500 transition-all"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                });
+              })()}
             </div>
           )}
         </section>

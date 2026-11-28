@@ -19,6 +19,7 @@ export default async function NewPdnPage({
     { data: technicalBodies },
     { data: categories },
     { data: companies },
+    { data: storageLocations },
   ] = await Promise.all([
     supabase
       .from("sor_summary")
@@ -38,6 +39,11 @@ export default async function NewPdnPage({
     supabase
       .from("companies")
       .select("id, name_ar")
+      .eq("is_active", true)
+      .order("name_ar"),
+    supabase
+      .from("storage_locations")
+      .select("id, name_ar, location_type")
       .eq("is_active", true)
       .order("name_ar"),
   ]);
@@ -81,6 +87,7 @@ export default async function NewPdnPage({
         sors={scopedSors}
         categories={scopedCats}
         companies={companies || []}
+        storageLocations={storageLocations || []}
         defaultSorId={sor_id}
         submitLabel="حفظ إذن التسليم"
         cancelHref="/pdn"

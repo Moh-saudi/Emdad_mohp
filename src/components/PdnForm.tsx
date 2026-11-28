@@ -21,11 +21,18 @@ export interface CompanyOption {
   name_ar: string;
 }
 
+export interface StorageLocationOption {
+  id: string;
+  name_ar: string;
+  location_type: "main" | "branch";
+}
+
 interface PdnFormProps {
   action: (prevState: PdnFormState, formData: FormData) => Promise<PdnFormState>;
   sors: SorOption[];
   categories: CategoryNode[];
   companies: CompanyOption[];
+  storageLocations: StorageLocationOption[];
   initialData?: {
     id: string;
     pdn_number: string;
@@ -37,6 +44,7 @@ interface PdnFormProps {
     amount: number;
     supply_order_date: string;
     storage_location?: "main" | "branch" | null;
+    storage_location_id?: string | null;
   };
   defaultSorId?: string;
   submitLabel: string;
@@ -48,6 +56,7 @@ export default function PdnForm({
   sors,
   categories,
   companies,
+  storageLocations,
   initialData,
   defaultSorId,
   submitLabel,
@@ -59,6 +68,10 @@ export default function PdnForm({
 
   const [sorSearch, setSorSearch] = useState("");
   const [companySearch, setCompanySearch] = useState("");
+  const [storageSearch, setStorageSearch] = useState("");
+  const [selectedStorageId, setSelectedStorageId] = useState(
+    initialData?.storage_location_id || ""
+  );
   const [selectedCompanyId, setSelectedCompanyId] = useState(() => {
     if (initialData?.company_id) return initialData.company_id;
     if (initialData?.supplier_name) {
@@ -85,6 +98,14 @@ export default function PdnForm({
       (c) => c.name_ar.toLowerCase().includes(q) || c.id === selectedCompanyId
     );
   }, [companies, companySearch, selectedCompanyId]);
+
+  const filteredStorageLocations = useMemo(() => {
+    const q = storageSearch.trim().toLowerCase();
+    if (!q) return storageLocations;
+    return storageLocations.filter(
+      (l) => l.name_ar.toLowerCase().includes(q) || l.id === selectedStorageId
+    );
+  }, [storageLocations, storageSearch, selectedStorageId]);
 
   const filteredSors = useMemo(() => {
     const q = sorSearch.trim().toLowerCase();
@@ -301,18 +322,29 @@ export default function PdnForm({
           />
         </div>
 
-        <div className="sm:col-span-2">
-          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+        <div className="sm:col-span-2 space-y-2">
+          <label className="block text-sm font-semibold text-slate-700">
             مكان التخزين (اختياري)
           </label>
+          <input
+            type="text"
+            value={storageSearch}
+            onChange={(e) => setStorageSearch(e.target.value)}
+            placeholder="اكتب للبحث عن مكان التخزين (رئيسي / فرعي)..."
+            className="input-field"
+          />
           <select
-            name="storage_location"
-            defaultValue={initialData?.storage_location || ""}
+            name="storage_location_id"
+            value={selectedStorageId}
+            onChange={(e) => setSelectedStorageId(e.target.value)}
             className="input-field"
           >
             <option value="">غير محدد</option>
-            <option value="main">رئيسي</option>
-            <option value="branch">فرعي</option>
+            {filteredStorageLocations.map((loc) => (
+              <option key={loc.id} value={loc.id}>
+                {loc.name_ar} ({loc.location_type === "main" ? "رئيسي" : "فرعي"})
+              </option>
+            ))}
           </select>
         </div>
 

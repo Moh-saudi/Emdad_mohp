@@ -28,9 +28,7 @@ export async function createPdnAction(
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
   const supplyOrderDate = String(formData.get("supply_order_date") || "").trim();
-  const rawStorage = String(formData.get("storage_location") || "").trim();
-  const storageLocation =
-    rawStorage === "main" || rawStorage === "branch" ? rawStorage : null;
+  const rawStorageId = String(formData.get("storage_location_id") || "").trim() || null;
 
   if (
     !pdnNumber ||
@@ -58,6 +56,20 @@ export async function createPdnAction(
     return { error: "الشركة المختارة غير موجودة" };
   }
 
+  let storageLocation: "main" | "branch" | null = null;
+  let storageLocationName: string | null = null;
+  if (rawStorageId) {
+    const { data: loc } = await supabase
+      .from("storage_locations")
+      .select("id, name_ar, location_type")
+      .eq("id", rawStorageId)
+      .single();
+    if (loc) {
+      storageLocation = loc.location_type;
+      storageLocationName = loc.name_ar;
+    }
+  }
+
   const { data, error } = await supabase
     .from("priced_delivery_notes")
     .insert({
@@ -70,6 +82,8 @@ export async function createPdnAction(
       amount: Number(amount.toFixed(2)),
       supply_order_date: supplyOrderDate,
       storage_location: storageLocation,
+      storage_location_id: rawStorageId,
+      storage_location_name: storageLocationName,
       created_by: user.id,
     })
     .select("id")
@@ -107,9 +121,7 @@ export async function updatePdnAction(
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
   const supplyOrderDate = String(formData.get("supply_order_date") || "").trim();
-  const rawStorage = String(formData.get("storage_location") || "").trim();
-  const storageLocation =
-    rawStorage === "main" || rawStorage === "branch" ? rawStorage : null;
+  const rawStorageId = String(formData.get("storage_location_id") || "").trim() || null;
   const editReason = String(formData.get("edit_reason") || "").trim();
 
   if (
@@ -142,6 +154,20 @@ export async function updatePdnAction(
     return { error: "الشركة المختارة غير موجودة" };
   }
 
+  let storageLocation: "main" | "branch" | null = null;
+  let storageLocationName: string | null = null;
+  if (rawStorageId) {
+    const { data: loc } = await supabase
+      .from("storage_locations")
+      .select("id, name_ar, location_type")
+      .eq("id", rawStorageId)
+      .single();
+    if (loc) {
+      storageLocation = loc.location_type;
+      storageLocationName = loc.name_ar;
+    }
+  }
+
   const { error } = await supabase
     .from("priced_delivery_notes")
     .update({
@@ -154,6 +180,8 @@ export async function updatePdnAction(
       amount: Number(amount.toFixed(2)),
       supply_order_date: supplyOrderDate,
       storage_location: storageLocation,
+      storage_location_id: rawStorageId,
+      storage_location_name: storageLocationName,
       is_returned: false,
       updated_by: user.id,
       edit_reason: editReason,

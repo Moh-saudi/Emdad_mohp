@@ -14,22 +14,31 @@ export default async function EditPdnPage({
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: pdn }, { data: sors }, { data: categories }, { data: companies }] =
-    await Promise.all([
-      supabase.from("priced_delivery_notes").select("*").eq("id", id).single(),
-      supabase
-        .from("sor_summary")
-        .select("id, sor_number, remaining_amount, category_id, funding_source")
-        .order("sor_number"),
-      supabase
-        .from("categories")
-        .select("id, parent_id, code, name_ar, is_active")
-        .order("name_ar"),
-      supabase
-        .from("companies")
-        .select("id, name_ar, is_active")
-        .order("name_ar"),
-    ]);
+  const [
+    { data: pdn },
+    { data: sors },
+    { data: categories },
+    { data: companies },
+    { data: storageLocations },
+  ] = await Promise.all([
+    supabase.from("priced_delivery_notes").select("*").eq("id", id).single(),
+    supabase
+      .from("sor_summary")
+      .select("id, sor_number, remaining_amount, category_id, funding_source")
+      .order("sor_number"),
+    supabase
+      .from("categories")
+      .select("id, parent_id, code, name_ar, is_active")
+      .order("name_ar"),
+    supabase
+      .from("companies")
+      .select("id, name_ar, is_active")
+      .order("name_ar"),
+    supabase
+      .from("storage_locations")
+      .select("id, name_ar, location_type, is_active")
+      .order("name_ar"),
+  ]);
 
   if (!pdn) notFound();
   if (pdn.status !== "unpaid") {
@@ -58,6 +67,9 @@ export default async function EditPdnPage({
         categories={categories || []}
         companies={(companies || []).filter(
           (c) => c.is_active || c.id === pdn.company_id
+        )}
+        storageLocations={(storageLocations || []).filter(
+          (s) => s.is_active || s.id === pdn.storage_location_id
         )}
         initialData={pdn}
         submitLabel="حفظ التعديلات"

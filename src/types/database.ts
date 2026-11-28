@@ -63,6 +63,28 @@ export interface Database {
         };
         Relationships: [];
       };
+      storage_locations: {
+        Row: {
+          id: string;
+          name_ar: string;
+          location_type: "main" | "branch";
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name_ar: string;
+          location_type?: "main" | "branch";
+          is_active?: boolean;
+        };
+        Update: {
+          name_ar?: string;
+          location_type?: "main" | "branch";
+          is_active?: boolean;
+        };
+        Relationships: [];
+      };
       companies: {
         Row: {
           id: string;
@@ -334,6 +356,8 @@ export interface Database {
           amount: number;
           supply_order_date: string;
           storage_location: "main" | "branch" | null;
+          storage_location_id: string | null;
+          storage_location_name: string | null;
           status: PdnStatus;
           payment_id: string | null;
           created_by: string;
@@ -357,6 +381,8 @@ export interface Database {
           amount: number;
           supply_order_date: string;
           storage_location?: "main" | "branch" | null;
+          storage_location_id?: string | null;
+          storage_location_name?: string | null;
           status?: PdnStatus;
           payment_id?: string | null;
           created_by: string;
@@ -371,6 +397,8 @@ export interface Database {
           amount?: number;
           supply_order_date?: string;
           storage_location?: "main" | "branch" | null;
+          storage_location_id?: string | null;
+          storage_location_name?: string | null;
           is_returned?: boolean;
           return_reason?: string | null;
           updated_by?: string | null;

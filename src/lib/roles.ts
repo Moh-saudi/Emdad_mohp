@@ -32,10 +32,19 @@ export const ROLE_ROUTES: Record<UserRole, string[]> = {
     "/admin/technical-bodies",
     "/admin/categories",
     "/admin/companies",
+    "/admin/storage-locations",
   ],
   department_manager: ["/", "/sor", "/pdn", "/payments", "/reports"],
   finance_entry: ["/", "/sor", "/reports"],
-  contracts: ["/", "/sor", "/pdn", "/payments", "/reports"],
+  contracts: [
+    "/",
+    "/sor",
+    "/pdn",
+    "/payments",
+    "/reports",
+    "/admin/companies",
+    "/admin/storage-locations",
+  ],
   finance_letters: ["/", "/payments", "/reports"],
   viewer: ["/", "/reports"],
 };
@@ -54,6 +63,7 @@ export const PERMISSIONS = {
   MANAGE_USERS: ["admin"] as UserRole[],
   MANAGE_STAGES: ["admin"] as UserRole[],
   MANAGE_REFERENCE: ["admin", "supervisor"] as UserRole[],
+  MANAGE_COMPANIES_STORAGE: ["admin", "supervisor", "contracts"] as UserRole[],
   RETURN_FOR_CORRECTION: ["admin", "supervisor"] as UserRole[],
   VIEW_AUDIT_LOG: ["admin"] as UserRole[],
   READ_ALL: [
@@ -105,7 +115,8 @@ export function canAccess(
     customPermissions?.includes("MANAGE_REFERENCE") &&
     (path.startsWith("/admin/technical-bodies") ||
       path.startsWith("/admin/categories") ||
-      path.startsWith("/admin/companies"))
+      path.startsWith("/admin/companies") ||
+      path.startsWith("/admin/storage-locations"))
   ) {
     return true;
   }

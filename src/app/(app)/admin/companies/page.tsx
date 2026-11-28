@@ -3,7 +3,7 @@ import { requirePagePermission } from "@/lib/auth-server";
 import CompaniesClient from "./CompaniesClient";
 
 export default async function CompaniesPage() {
-  await requirePagePermission("MANAGE_REFERENCE");
+  await requirePagePermission("MANAGE_COMPANIES_STORAGE");
   const supabase = await createClient();
 
   const { data: companies } = await supabase

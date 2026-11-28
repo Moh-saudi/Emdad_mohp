@@ -40,7 +40,7 @@ export async function addCompanyAction(
   formData: FormData
 ): Promise<CompanyActionState> {
   try {
-    await requireActionPermission("MANAGE_REFERENCE");
+    await requireActionPermission("MANAGE_COMPANIES_STORAGE");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
   }
@@ -84,7 +84,7 @@ export async function updateCompanyAction(
   phone: string
 ): Promise<{ error: string | null }> {
   try {
-    await requireActionPermission("MANAGE_REFERENCE");
+    await requireActionPermission("MANAGE_COMPANIES_STORAGE");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
   }
@@ -131,7 +131,7 @@ export async function toggleCompanyAction(
   isActive: boolean
 ): Promise<{ error: string | null }> {
   try {
-    await requireActionPermission("MANAGE_REFERENCE");
+    await requireActionPermission("MANAGE_COMPANIES_STORAGE");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
   }

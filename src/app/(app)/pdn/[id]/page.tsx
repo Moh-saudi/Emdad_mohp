@@ -144,7 +144,11 @@ export default async function PdnDetailPage({
           <div className="detail-cell">
             <div className="detail-label">مكان التخزين</div>
             <div className="detail-value">
-              {pdn.storage_location === "main"
+              {pdn.storage_location_name
+                ? `${pdn.storage_location_name} (${
+                    pdn.storage_location === "main" ? "رئيسي" : "فرعي"
+                  })`
+                : pdn.storage_location === "main"
                 ? "رئيسي"
                 : pdn.storage_location === "branch"
                 ? "فرعي"

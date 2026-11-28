@@ -118,7 +118,14 @@ const ADMIN_ITEMS: NavItem[] = [
     href: "/admin/companies",
     label: "الشركات والموردون",
     icon: Building2,
-    roles: ["admin", "supervisor"],
+    roles: ["admin", "supervisor", "contracts"],
+    customPerm: "MANAGE_REFERENCE",
+  },
+  {
+    href: "/admin/storage-locations",
+    label: "أماكن التخزين",
+    icon: Building2,
+    roles: ["admin", "supervisor", "contracts"],
     customPerm: "MANAGE_REFERENCE",
   },
   {

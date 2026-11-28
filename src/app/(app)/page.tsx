@@ -30,6 +30,7 @@ interface DashboardPageProps {
     fiscal_year_id?: string;
     technical_body_id?: string;
     category_id?: string;
+    company?: string;
   }>;
 }
 
@@ -43,11 +44,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     { data: technicalBodies },
     { data: categories },
     { data: stages },
+    { data: companies },
   ] = await Promise.all([
     supabase.from("fiscal_years").select("*").order("start_date", { ascending: false }),
     supabase.from("technical_bodies").select("*").order("name_ar"),
     supabase.from("categories").select("*").order("name_ar"),
     supabase.from("payment_stages").select("*, fiscal_years(label)").order("stage_number"),
+    supabase.from("companies").select("id, name_ar").order("name_ar"),
   ]);
 
   const selectedFY = params.fiscal_year_id
@@ -88,11 +91,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   const { data: allPdns } = await supabase
     .from("priced_delivery_notes")
-    .select("id, sor_id, amount, status, payment_id, pdn_date");
+    .select("id, sor_id, category_id, supplier_name, amount, status, payment_id, pdn_date, created_at");
 
   const filteredPdns = (allPdns || []).filter((p) => {
     if (selectedFY || params.technical_body_id || params.category_id) {
-      return sorIds.has(p.sor_id);
+      if (!sorIds.has(p.sor_id)) return false;
+    }
+    if (params.company && p.supplier_name !== params.company) {
+      return false;
     }
     return true;
   });
@@ -510,6 +516,55 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     },
   ];
 
+  // Daily PDN registration series (last 14 days)
+  const dailyMap = new Map<string, { date: string; label: string; count: number; amount: number }>();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    dailyMap.set(key, {
+      date: key,
+      label: `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`,
+      count: 0,
+      amount: 0,
+    });
+  }
+  for (const p of filteredPdns) {
+    const dayKey = String(p.created_at || p.pdn_date || "").slice(0, 10);
+    const bucket = dailyMap.get(dayKey);
+    if (bucket) {
+      bucket.count += 1;
+      bucket.amount += Number(p.amount || 0);
+    }
+  }
+  const dailyPdnSeries = Array.from(dailyMap.values());
+
+  // Companies breakdown
+  const companyAgg = new Map<string, { name: string; count: number; total: number }>();
+  for (const p of filteredPdns) {
+    const cName = p.supplier_name || "غير محدد";
+    const cur = companyAgg.get(cName) || { name: cName, count: 0, total: 0 };
+    cur.count += 1;
+    cur.total += Number(p.amount || 0);
+    companyAgg.set(cName, cur);
+  }
+  const companyChartRows = Array.from(companyAgg.values())
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 8);
+
+  // Categories breakdown
+  const catNameById = new Map((categories || []).map((c) => [c.id, c.name_ar]));
+  const catAgg = new Map<string, { name: string; count: number; total: number }>();
+  for (const s of sorList) {
+    const cName = catNameById.get(s.category_id) || "غير محدد";
+    const cur = catAgg.get(cName) || { name: cName, count: 0, total: 0 };
+    cur.count += 1;
+    cur.total += Number(s.total_amount || 0);
+    catAgg.set(cName, cur);
+  }
+  const categoryChartRows = Array.from(catAgg.values())
+    .sort((a, b) => b.total - a.total)
+    .slice(0, 8);
+
   const todayFormatted = new Intl.DateTimeFormat("ar-EG", {
     weekday: "long",
     year: "numeric",
@@ -560,7 +615,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <span>فلاتر التحليل الإحصائي الموحد</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <label className="form-label mb-1">السنة المالية (تاريخ الطلب)</label>
             <select
@@ -609,6 +664,22 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </select>
           </div>
 
+          <div>
+            <label className="form-label mb-1">الشركة</label>
+            <select
+              name="company"
+              defaultValue={params.company || ""}
+              className="input-field"
+            >
+              <option value="">كل الشركات</option>
+              {(companies || []).map((co) => (
+                <option key={co.id} value={co.name_ar}>
+                  {co.name_ar}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <div className="flex items-end gap-2">
             <button type="submit" className="btn-primary flex-1">
               تطبيق الفلتر
@@ -632,6 +703,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         treasuryAmount={treasuryAmount}
         selfFundingAmount={selfFundingAmount}
         bodyRows={bodyRows}
+        dailyPdnSeries={dailyPdnSeries}
+        companyRows={companyChartRows}
+        categoryRows={categoryChartRows}
       />
 
       {/* Table by Technical Body */}

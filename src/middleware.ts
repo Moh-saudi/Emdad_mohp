@@ -115,12 +115,17 @@ export async function middleware(request: NextRequest) {
       (role === "supervisor" || customPerms.includes("MANAGE_REFERENCE")) &&
       (pathname.startsWith("/admin/technical-bodies") ||
         pathname.startsWith("/admin/categories") ||
-        pathname.startsWith("/admin/companies"));
+        pathname.startsWith("/admin/companies") ||
+        pathname.startsWith("/admin/storage-locations"));
+    const isContractsRef =
+      role === "contracts" &&
+      (pathname.startsWith("/admin/companies") ||
+        pathname.startsWith("/admin/storage-locations"));
     const isCustomAudit =
       customPerms.includes("VIEW_AUDIT_LOG") &&
       pathname.startsWith("/admin/audit");
 
-    if (role !== "admin" && !isSupervisorOrCustomRef && !isCustomAudit) {
+    if (role !== "admin" && !isSupervisorOrCustomRef && !isContractsRef && !isCustomAudit) {
       return NextResponse.redirect(new URL("/", request.url));
     }
   }
