@@ -14,7 +14,7 @@ interface LetterPdnRow {
   supplier_name: string;
   sor_number: string;
   technical_body_name: string;
-  supply_order_date: string;
+  supply_order_date: string | null;
   amount: number;
 }
 

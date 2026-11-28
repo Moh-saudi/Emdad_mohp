@@ -44,7 +44,7 @@ interface PdnFormProps {
     sor_id: string;
     category_id: string;
     amount: number;
-    supply_order_date: string;
+    supply_order_date: string | null;
     storage_location?: "main" | "branch" | null;
     storage_location_id?: string | null;
   };
@@ -216,21 +216,26 @@ export default function PdnForm({
     return null;
   }, [pdnNumber, existingPdnSet]);
 
-  const pdnDateError = useMemo(() => {
-    if (selectedSor?.request_date && pdnDate && pdnDate > selectedSor.request_date) {
-      return `تاريخ الإذن يجب أن يكون قبل أو مساوياً لتاريخ طلب أمر الإمداد (${formatDate(
-        selectedSor.request_date
-      )})`;
-    }
-    return null;
-  }, [selectedSor, pdnDate]);
-
   const supplyOrderDateError = useMemo(() => {
-    if (pdnDate && supplyOrderDate && supplyOrderDate < pdnDate) {
-      return "تاريخ أمر التوريد يجب أن يكون بعد تاريخ إذن التسليم المسعّر";
+    if (selectedSor?.request_date && supplyOrderDate && supplyOrderDate <= selectedSor.request_date) {
+      return `تاريخ أمر التوريد يجب أن يكون بعد تاريخ طلب الإمداد (${formatDate(
+        selectedSor.request_date
+      )}) ولا يصح أن يكون في نفس اليوم`;
     }
     return null;
-  }, [pdnDate, supplyOrderDate]);
+  }, [selectedSor, supplyOrderDate]);
+
+  const pdnDateError = useMemo(() => {
+    if (supplyOrderDate && pdnDate && pdnDate <= supplyOrderDate) {
+      return "تاريخ إذن التسليم يجب أن يكون بعد تاريخ أمر التوريد ولا يصح أن يكون في نفس اليوم";
+    }
+    if (!supplyOrderDate && selectedSor?.request_date && pdnDate && pdnDate <= selectedSor.request_date) {
+      return `تاريخ إذن التسليم يجب أن يكون بعد تاريخ طلب الإمداد (${formatDate(
+        selectedSor.request_date
+      )}) ولا يصح أن يكون في نفس اليوم`;
+    }
+    return null;
+  }, [selectedSor, pdnDate, supplyOrderDate]);
 
   return (
     <>
@@ -328,12 +333,11 @@ export default function PdnForm({
           {/* 3. تاريخ أمر التوريد */}
           <div>
             <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-              تاريخ أمر التوريد *
+              تاريخ أمر التوريد
             </label>
             <input
               name="supply_order_date"
               type="date"
-              required
               dir="ltr"
               value={supplyOrderDate}
               onChange={(e) => setSupplyOrderDate(e.target.value)}
@@ -351,7 +355,7 @@ export default function PdnForm({
           {/* 4. المخزن */}
           <div className="space-y-2">
             <label className="block text-sm font-semibold text-slate-700">
-              المخزن (اختياري)
+              المخزن
             </label>
             <input
               type="text"

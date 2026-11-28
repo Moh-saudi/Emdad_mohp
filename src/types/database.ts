@@ -355,7 +355,7 @@ export interface Database {
           category_id: string;
           amount: number;
           amount_in_words: string | null;
-          supply_order_date: string;
+          supply_order_date: string | null;
           storage_location: "main" | "branch" | null;
           storage_location_id: string | null;
           storage_location_name: string | null;
@@ -381,7 +381,7 @@ export interface Database {
           category_id: string;
           amount: number;
           amount_in_words: string | null;
-          supply_order_date: string;
+          supply_order_date: string | null;
           storage_location?: "main" | "branch" | null;
           storage_location_id?: string | null;
           storage_location_name?: string | null;
@@ -398,7 +398,7 @@ export interface Database {
           category_id?: string;
           amount?: number;
           amount_in_words?: string | null;
-          supply_order_date?: string;
+          supply_order_date?: string | null;
           storage_location?: "main" | "branch" | null;
           storage_location_id?: string | null;
           storage_location_name?: string | null;

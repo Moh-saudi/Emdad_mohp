@@ -35,8 +35,8 @@ export async function GET(request: NextRequest) {
       unpaidAmount: number;
       inPaymentAmount: number;
       paidAmount: number;
-      firstSupplyDate: string;
-      lastSupplyDate: string;
+      firstSupplyDate: string | null;
+      lastSupplyDate: string | null;
     }
   >();
 
@@ -58,8 +58,14 @@ export async function GET(request: NextRequest) {
     if (r.status === "unpaid") cur.unpaidAmount += amt;
     else if (r.status === "in_payment") cur.inPaymentAmount += amt;
     else if (r.status === "paid") cur.paidAmount += amt;
-    if (r.supply_order_date < cur.firstSupplyDate) cur.firstSupplyDate = r.supply_order_date;
-    if (r.supply_order_date > cur.lastSupplyDate) cur.lastSupplyDate = r.supply_order_date;
+    if (r.supply_order_date) {
+      if (!cur.firstSupplyDate || r.supply_order_date < cur.firstSupplyDate) {
+        cur.firstSupplyDate = r.supply_order_date;
+      }
+      if (!cur.lastSupplyDate || r.supply_order_date > cur.lastSupplyDate) {
+        cur.lastSupplyDate = r.supply_order_date;
+      }
+    }
     map.set(name, cur);
   }
 

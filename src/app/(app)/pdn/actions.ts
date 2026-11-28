@@ -34,7 +34,8 @@ export async function createPdnAction(
   const sorId = String(formData.get("sor_id") || "").trim();
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
-  const supplyOrderDate = String(formData.get("supply_order_date") || "").trim();
+  const supplyOrderDate =
+    String(formData.get("supply_order_date") || "").trim() || null;
   const rawStorageId = String(formData.get("storage_location_id") || "").trim() || null;
 
   if (
@@ -42,8 +43,7 @@ export async function createPdnAction(
     !pdnDate ||
     !companyId ||
     !sorId ||
-    !categoryId ||
-    !supplyOrderDate
+    !categoryId
   ) {
     return { error: "يرجى استكمال جميع الحقول المطلوبة" };
   }
@@ -72,14 +72,19 @@ export async function createPdnAction(
   if (!sorRow) {
     return { error: "طلب أمر الإمداد المختار غير موجود" };
   }
-  if (pdnDate > sorRow.request_date) {
+  if (supplyOrderDate && supplyOrderDate <= sorRow.request_date) {
     return {
-      error: "تاريخ إذن التسليم المسعّر يجب أن يكون قبل تاريخ طلب أمر الإمداد",
+      error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };
   }
-  if (supplyOrderDate < pdnDate) {
+  if (supplyOrderDate && pdnDate <= supplyOrderDate) {
     return {
-      error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ إذن التسليم المسعّر",
+      error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ أمر التوريد ولا يصح أن يكون في نفس اليوم",
+    };
+  }
+  if (!supplyOrderDate && pdnDate <= sorRow.request_date) {
+    return {
+      error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };
   }
 
@@ -160,7 +165,8 @@ export async function updatePdnAction(
   const sorId = String(formData.get("sor_id") || "").trim();
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
-  const supplyOrderDate = String(formData.get("supply_order_date") || "").trim();
+  const supplyOrderDate =
+    String(formData.get("supply_order_date") || "").trim() || null;
   const rawStorageId = String(formData.get("storage_location_id") || "").trim() || null;
   const editReason = String(formData.get("edit_reason") || "").trim();
 
@@ -169,8 +175,7 @@ export async function updatePdnAction(
     !pdnDate ||
     !companyId ||
     !sorId ||
-    !categoryId ||
-    !supplyOrderDate
+    !categoryId
   ) {
     return { error: "يرجى استكمال جميع الحقول المطلوبة" };
   }
@@ -203,14 +208,19 @@ export async function updatePdnAction(
   if (!sorRow) {
     return { error: "طلب أمر الإمداد المختار غير موجود" };
   }
-  if (pdnDate > sorRow.request_date) {
+  if (supplyOrderDate && supplyOrderDate <= sorRow.request_date) {
     return {
-      error: "تاريخ إذن التسليم المسعّر يجب أن يكون قبل تاريخ طلب أمر الإمداد",
+      error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };
   }
-  if (supplyOrderDate < pdnDate) {
+  if (supplyOrderDate && pdnDate <= supplyOrderDate) {
     return {
-      error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ إذن التسليم المسعّر",
+      error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ أمر التوريد ولا يصح أن يكون في نفس اليوم",
+    };
+  }
+  if (!supplyOrderDate && pdnDate <= sorRow.request_date) {
+    return {
+      error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };
   }
 
