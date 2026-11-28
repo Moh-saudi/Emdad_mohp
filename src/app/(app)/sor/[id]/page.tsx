@@ -6,6 +6,7 @@ import { requireAuth } from "@/lib/auth-server";
 import { can } from "@/lib/roles";
 import { formatDate, formatDateTime, formatMoney, formatPercent } from "@/lib/format";
 import ReturnForCorrectionButton from "@/components/ReturnForCorrectionButton";
+import BackButton from "@/components/BackButton";
 import { returnSorAction } from "../actions";
 
 const PDN_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
@@ -65,7 +66,8 @@ export default async function SorDetailPage({
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <BackButton fallbackHref="/sor" />
           {canReturnSor && (
             <ReturnForCorrectionButton onReturn={boundReturnSor} />
           )}

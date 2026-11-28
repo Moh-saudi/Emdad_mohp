@@ -7,6 +7,7 @@ import { can } from "@/lib/roles";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import DeletePdnButton from "./DeletePdnButton";
 import ReturnForCorrectionButton from "@/components/ReturnForCorrectionButton";
+import BackButton from "@/components/BackButton";
 import { returnPdnAction } from "../actions";
 
 const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
@@ -81,7 +82,8 @@ export default async function PdnDetailPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <BackButton fallbackHref="/pdn" />
           {canReturnPdn && <ReturnForCorrectionButton onReturn={boundReturnPdn} />}
           {canModify && (
             <>

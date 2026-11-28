@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth-server";
 import { formatDate, formatDateTime, formatMoney } from "@/lib/format";
 import PaymentActions from "./PaymentActions";
+import BackButton from "@/components/BackButton";
 
 const STATUS_BADGES: Record<string, { label: string; cls: string }> = {
   draft: { label: "مسودة", cls: "bg-slate-100 text-slate-800" },
@@ -96,7 +97,10 @@ export default async function PaymentDetailPage({
           </div>
         </div>
 
-        <PaymentActions paymentId={id} status={payment.status} role={user.role} />
+        <div className="flex flex-wrap items-center gap-2">
+          <BackButton fallbackHref="/payments" />
+          <PaymentActions paymentId={id} status={payment.status} role={user.role} />
+        </div>
       </div>
 
       {/* Manual selection governance notice */}
