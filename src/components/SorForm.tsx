@@ -20,6 +20,7 @@ interface SorFormProps {
     technical_body_id: string;
     category_id: string;
     total_amount: number;
+    funding_source?: "treasury" | "self_funding";
     request_date: string;
     approved_by_name: string;
     notes: string | null;
@@ -109,6 +110,43 @@ export default function SorForm({
             defaultValue={initialData?.request_date || ""}
             className="input-field text-left"
           />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">
+            مصدر التمويل *
+          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-teal-700 has-checked:border-teal-700 has-checked:bg-teal-50/50">
+              <input
+                type="radio"
+                name="funding_source"
+                value="treasury"
+                defaultChecked={(initialData?.funding_source || "treasury") === "treasury"}
+                required
+                className="h-4 w-4 text-teal-700"
+              />
+              <div>
+                <div className="text-sm font-bold text-slate-900">الخزانة</div>
+                <div className="text-[11px] text-slate-500">تمويل من الخزانة العامة</div>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-teal-700 has-checked:border-teal-700 has-checked:bg-teal-50/50">
+              <input
+                type="radio"
+                name="funding_source"
+                value="self_funding"
+                defaultChecked={initialData?.funding_source === "self_funding"}
+                required
+                className="h-4 w-4 text-teal-700"
+              />
+              <div>
+                <div className="text-sm font-bold text-slate-900">التمويل الذاتي</div>
+                <div className="text-[11px] text-slate-500">موارد ذاتية للوزارة</div>
+              </div>
+            </label>
+          </div>
         </div>
 
         <div className="sm:col-span-2">

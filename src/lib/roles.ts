@@ -22,21 +22,22 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const ROLE_ROUTES: Record<UserRole, string[]> = {
-  admin: ["/", "/sor", "/pdn", "/payments", "/admin"],
+  admin: ["/", "/sor", "/pdn", "/payments", "/reports", "/admin"],
   supervisor: [
     "/",
     "/sor",
     "/pdn",
     "/payments",
+    "/reports",
     "/admin/technical-bodies",
     "/admin/categories",
     "/admin/companies",
   ],
-  department_manager: ["/", "/sor", "/pdn", "/payments"],
-  finance_entry: ["/", "/sor"],
-  contracts: ["/", "/sor", "/pdn", "/payments"],
-  finance_letters: ["/", "/payments"],
-  viewer: ["/"],
+  department_manager: ["/", "/sor", "/pdn", "/payments", "/reports"],
+  finance_entry: ["/", "/sor", "/reports"],
+  contracts: ["/", "/sor", "/pdn", "/payments", "/reports"],
+  finance_letters: ["/", "/payments", "/reports"],
+  viewer: ["/", "/reports"],
 };
 
 export const PERMISSIONS = {
@@ -45,10 +46,10 @@ export const PERMISSIONS = {
   CREATE_PDN: ["contracts"] as UserRole[],
   EDIT_PDN: ["contracts"] as UserRole[],
   DELETE_PDN: ["contracts"] as UserRole[],
-  CREATE_PAYMENT: ["contracts"] as UserRole[],
-  FORWARD_PAYMENT: ["contracts"] as UserRole[],
+  CREATE_PAYMENT: ["finance_letters", "admin"] as UserRole[],
+  FORWARD_PAYMENT: ["finance_letters", "admin"] as UserRole[],
   ISSUE_LETTER: ["finance_letters"] as UserRole[],
-  CANCEL_DRAFT_PAYMENT: ["contracts"] as UserRole[],
+  CANCEL_DRAFT_PAYMENT: ["finance_letters", "admin"] as UserRole[],
   CANCEL_FORWARDED_PAYMENT: ["finance_letters", "admin"] as UserRole[],
   MANAGE_USERS: ["admin"] as UserRole[],
   MANAGE_STAGES: ["admin"] as UserRole[],

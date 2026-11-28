@@ -19,7 +19,7 @@ export default async function EditPdnPage({
       supabase.from("priced_delivery_notes").select("*").eq("id", id).single(),
       supabase
         .from("sor_summary")
-        .select("id, sor_number, remaining_amount, category_id")
+        .select("id, sor_number, remaining_amount, category_id, funding_source")
         .order("sor_number"),
       supabase
         .from("categories")

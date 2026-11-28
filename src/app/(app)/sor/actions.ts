@@ -25,6 +25,10 @@ export async function createSorAction(
   const technicalBodyId = String(formData.get("technical_body_id") || "").trim();
   const categoryId = String(formData.get("category_id") || "").trim();
   const totalAmount = parseFloat(String(formData.get("total_amount") || "0"));
+  const fundingSource =
+    String(formData.get("funding_source") || "treasury").trim() === "self_funding"
+      ? "self_funding"
+      : "treasury";
   const requestDate = String(formData.get("request_date") || "").trim();
   const approvedByName = String(formData.get("approved_by_name") || "").trim();
   const notes = String(formData.get("notes") || "").trim() || null;
@@ -45,6 +49,7 @@ export async function createSorAction(
       technical_body_id: technicalBodyId,
       category_id: categoryId,
       total_amount: Number(totalAmount.toFixed(2)),
+      funding_source: fundingSource,
       request_date: requestDate,
       approved_by_name: approvedByName,
       notes,
@@ -81,6 +86,10 @@ export async function updateSorAction(
   const technicalBodyId = String(formData.get("technical_body_id") || "").trim();
   const categoryId = String(formData.get("category_id") || "").trim();
   const totalAmount = parseFloat(String(formData.get("total_amount") || "0"));
+  const fundingSource =
+    String(formData.get("funding_source") || "treasury").trim() === "self_funding"
+      ? "self_funding"
+      : "treasury";
   const requestDate = String(formData.get("request_date") || "").trim();
   const approvedByName = String(formData.get("approved_by_name") || "").trim();
   const notes = String(formData.get("notes") || "").trim() || null;
@@ -106,6 +115,7 @@ export async function updateSorAction(
       technical_body_id: technicalBodyId,
       category_id: categoryId,
       total_amount: Number(totalAmount.toFixed(2)),
+      funding_source: fundingSource,
       request_date: requestDate,
       approved_by_name: approvedByName,
       notes,

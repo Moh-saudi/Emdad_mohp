@@ -145,7 +145,8 @@ export async function middleware(request: NextRequest) {
 
   if (
     pathname === "/payments/new" &&
-    role !== "contracts" &&
+    role !== "finance_letters" &&
+    role !== "admin" &&
     !customPerms.includes("CREATE_PAYMENT")
   ) {
     return NextResponse.redirect(new URL("/payments", request.url));

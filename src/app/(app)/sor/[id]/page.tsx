@@ -148,6 +148,12 @@ export default async function SorDetailPage({
             <div className="detail-label">المعتمد على نظام الشراء الموحد</div>
             <div className="detail-value">{sor.approved_by_name}</div>
           </div>
+          <div className="detail-cell">
+            <div className="detail-label">مصدر التمويل</div>
+            <div className="detail-value">
+              {sor.funding_source === "self_funding" ? "التمويل الذاتي" : "الخزانة"}
+            </div>
+          </div>
           {sor.notes && (
             <div className="detail-cell sm:col-span-2 lg:col-span-4">
               <div className="detail-label">ملاحظات</div>

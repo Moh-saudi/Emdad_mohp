@@ -135,11 +135,21 @@ export default async function PdnDetailPage({
           </div>
         </div>
 
-        {/* المجموعة 2: الشركة والارتباط بالطلب والمدفوعة */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* المجموعة 2: الشركة ومكان التخزين والارتباط */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="detail-cell">
             <div className="detail-label">الشركة / المورد</div>
             <div className="detail-value">{pdn.supplier_name}</div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">مكان التخزين</div>
+            <div className="detail-value">
+              {pdn.storage_location === "main"
+                ? "رئيسي"
+                : pdn.storage_location === "branch"
+                ? "فرعي"
+                : "غير محدد"}
+            </div>
           </div>
           <div className="detail-cell">
             <div className="detail-label">طلب أمر الإمداد المرتبط</div>

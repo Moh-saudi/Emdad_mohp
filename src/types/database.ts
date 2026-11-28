@@ -233,6 +233,7 @@ export interface Database {
           technical_body_id: string;
           category_id: string;
           total_amount: number;
+          funding_source: FundingSource;
           request_date: string;
           approved_by_name: string;
           notes: string | null;
@@ -252,6 +253,7 @@ export interface Database {
           technical_body_id: string;
           category_id: string;
           total_amount: number;
+          funding_source: FundingSource;
           request_date: string;
           approved_by_name: string;
           notes?: string | null;
@@ -265,6 +267,7 @@ export interface Database {
           technical_body_id?: string;
           category_id?: string;
           total_amount?: number;
+          funding_source?: FundingSource;
           request_date?: string;
           approved_by_name?: string;
           notes?: string | null;
@@ -330,6 +333,7 @@ export interface Database {
           category_id: string;
           amount: number;
           supply_order_date: string;
+          storage_location: "main" | "branch" | null;
           status: PdnStatus;
           payment_id: string | null;
           created_by: string;
@@ -352,6 +356,7 @@ export interface Database {
           category_id: string;
           amount: number;
           supply_order_date: string;
+          storage_location?: "main" | "branch" | null;
           status?: PdnStatus;
           payment_id?: string | null;
           created_by: string;
@@ -365,6 +370,7 @@ export interface Database {
           category_id?: string;
           amount?: number;
           supply_order_date?: string;
+          storage_location?: "main" | "branch" | null;
           is_returned?: boolean;
           return_reason?: string | null;
           updated_by?: string | null;
@@ -424,6 +430,7 @@ export interface Database {
           technical_body_id: string;
           category_id: string;
           total_amount: number;
+          funding_source: FundingSource;
           request_date: string;
           registered_by: string;
           notes: string | null;

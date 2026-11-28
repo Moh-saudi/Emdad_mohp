@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { Plus, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth-server";
@@ -247,28 +247,29 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
           title="تاريخ أمر التوريد من"
         />
 
-        <div className="flex gap-2">
-          <input
-            name="to_date"
-            type="date"
-            dir="ltr"
-            defaultValue={params.to_date || ""}
-            className="input-field text-left"
-            title="تاريخ أمر التوريد إلى"
-          />
-          <button type="submit" className="btn-primary shrink-0 px-3">
-            بحث
-          </button>
+        <input
+          name="to_date"
+          type="date"
+          dir="ltr"
+          defaultValue={params.to_date || ""}
+          className="input-field text-left"
+          title="تاريخ أمر التوريد إلى"
+        />
+
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-3 lg:col-span-6">
           {(params.status ||
             params.technical_body_id ||
             params.supplier ||
             params.sor_number ||
             params.from_date ||
             params.to_date) && (
-            <Link href="/pdn" className="btn-secondary shrink-0 px-3">
+            <Link href="/pdn" className="btn-secondary">
               إلغاء الفلتر
             </Link>
           )}
+          <button type="submit" className="btn-primary px-6">
+            بحث
+          </button>
         </div>
       </form>
 

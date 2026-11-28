@@ -118,7 +118,7 @@ export default function CreatePaymentForm({
             }`}
           >
             <div className="font-bold text-slate-900">
-              الاختيار الآلي حسب الدور (الافتراضي)
+              الاختيار الآلي حسب الدور
             </div>
             <div className="mt-0.5 text-xs text-slate-500">
               يختار النظام الأذون الأقدم حسب تاريخ أمر التوريد ضمن المبلغ المطلوب
@@ -135,7 +135,7 @@ export default function CreatePaymentForm({
             }`}
           >
             <div className="font-bold text-slate-900">
-              تجميعة يدوية لأذون محددة (استثناء)
+              تجميعة يدوية لأذون محددة
             </div>
             <div className="mt-0.5 text-xs text-slate-500">
               تحديد أذون بعينها لمخاطبة المالية بها بشكل مستقل مع تسجيل السبب
@@ -160,7 +160,7 @@ export default function CreatePaymentForm({
 
       <div>
         <label className="mb-2 block text-sm font-semibold text-slate-700">
-          مصدر التمويل * (لا يجوز الخلط في مدفوعة واحدة)
+          مصدر التمويل *
         </label>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-4 hover:border-[#0f4c81] has-checked:border-[#0f4c81] has-checked:bg-sky-50">

@@ -13,6 +13,7 @@ export interface SorOption {
   sor_number: string;
   remaining_amount: number;
   category_id: string;
+  funding_source?: "treasury" | "self_funding";
 }
 
 export interface CompanyOption {
@@ -35,6 +36,7 @@ interface PdnFormProps {
     category_id: string;
     amount: number;
     supply_order_date: string;
+    storage_location?: "main" | "branch" | null;
   };
   defaultSorId?: string;
   submitLabel: string;
@@ -106,6 +108,23 @@ export default function PdnForm({
     }
     return base;
   }, [selectedSor, initialData]);
+
+  const effectiveCategoryId =
+    selectedSor?.category_id || initialData?.category_id || "";
+  const categoryNameMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
+  const resolvedCategoryPath = useMemo(() => {
+    if (!effectiveCategoryId) return "";
+    const parts: string[] = [];
+    let cur = categoryNameMap.get(effectiveCategoryId);
+    while (cur) {
+      parts.unshift(cur.name_ar);
+      cur = cur.parent_id ? categoryNameMap.get(cur.parent_id) : undefined;
+    }
+    return parts.join(" ← ");
+  }, [effectiveCategoryId, categoryNameMap]);
 
   const parsedAmount = parseFloat(amountInput);
   const exceedsRemaining =
@@ -215,14 +234,27 @@ export default function PdnForm({
           </select>
         </div>
 
-        <div className="sm:col-span-2">
+        <div>
           <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            الفئة *
+            الفئة (مرتبطة بطلب أمر الإمداد تلقائياً)
           </label>
-          <CascadingCategorySelect
-            categories={categories}
-            defaultValue={initialData?.category_id || selectedSor?.category_id || ""}
-          />
+          <input type="hidden" name="category_id" value={effectiveCategoryId} />
+          <div className="input-field flex items-center bg-slate-100/80 text-slate-700">
+            {resolvedCategoryPath || "اختر طلب أمر الإمداد أولاً لتظهر الفئة تلقائياً"}
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+            مصدر التمويل (مرتبط بطلب أمر الإمداد)
+          </label>
+          <div className="input-field flex items-center bg-slate-100/80 text-slate-700">
+            {selectedSor?.funding_source === "self_funding"
+              ? "التمويل الذاتي"
+              : selectedSor
+              ? "الخزانة"
+              : "اختر طلب أمر الإمداد أولاً"}
+          </div>
         </div>
 
         <div>
@@ -257,7 +289,7 @@ export default function PdnForm({
 
         <div>
           <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            تاريخ أمر التوريد * (مفتاح الترتيب في الصرف)
+            تاريخ أمر التوريد *
           </label>
           <input
             name="supply_order_date"
@@ -267,6 +299,21 @@ export default function PdnForm({
             defaultValue={initialData?.supply_order_date || ""}
             className="input-field text-left"
           />
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="mb-1.5 block text-sm font-semibold text-slate-700">
+            مكان التخزين (اختياري)
+          </label>
+          <select
+            name="storage_location"
+            defaultValue={initialData?.storage_location || ""}
+            className="input-field"
+          >
+            <option value="">غير محدد</option>
+            <option value="main">رئيسي</option>
+            <option value="branch">فرعي</option>
+          </select>
         </div>
 
         {initialData && (

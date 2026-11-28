@@ -88,8 +88,14 @@ const MAIN_ITEMS: NavItem[] = [
     href: "/payments/new",
     label: "إنشاء مدفوعة جديدة",
     icon: PlusCircle,
-    roles: ["contracts"],
+    roles: ["finance_letters", "admin"],
     customPerm: "CREATE_PAYMENT",
+  },
+  {
+    href: "/reports/companies",
+    label: "تقرير الشركات والتوريدات",
+    icon: Building2,
+    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "viewer"],
   },
 ];
 

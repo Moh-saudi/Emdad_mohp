@@ -28,6 +28,9 @@ export async function createPdnAction(
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
   const supplyOrderDate = String(formData.get("supply_order_date") || "").trim();
+  const rawStorage = String(formData.get("storage_location") || "").trim();
+  const storageLocation =
+    rawStorage === "main" || rawStorage === "branch" ? rawStorage : null;
 
   if (
     !pdnNumber ||
@@ -66,6 +69,7 @@ export async function createPdnAction(
       category_id: categoryId,
       amount: Number(amount.toFixed(2)),
       supply_order_date: supplyOrderDate,
+      storage_location: storageLocation,
       created_by: user.id,
     })
     .select("id")
@@ -103,6 +107,9 @@ export async function updatePdnAction(
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
   const supplyOrderDate = String(formData.get("supply_order_date") || "").trim();
+  const rawStorage = String(formData.get("storage_location") || "").trim();
+  const storageLocation =
+    rawStorage === "main" || rawStorage === "branch" ? rawStorage : null;
   const editReason = String(formData.get("edit_reason") || "").trim();
 
   if (
@@ -146,6 +153,7 @@ export async function updatePdnAction(
       category_id: categoryId,
       amount: Number(amount.toFixed(2)),
       supply_order_date: supplyOrderDate,
+      storage_location: storageLocation,
       is_returned: false,
       updated_by: user.id,
       edit_reason: editReason,
