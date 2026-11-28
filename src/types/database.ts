@@ -259,6 +259,8 @@ export interface Database {
           funding_source: FundingSource;
           requested_amount: number;
           selected_amount: number;
+          selection_mode: "auto" | "manual";
+          selection_reason: string | null;
           status: PaymentStatus;
           created_by: string;
           forwarded_at: string | null;
@@ -418,6 +420,15 @@ export interface Database {
           p_stage_id: string;
           p_requested: number;
           p_source: FundingSource;
+        };
+        Returns: string;
+      };
+      create_manual_payment: {
+        Args: {
+          p_stage_id: string;
+          p_source: FundingSource;
+          p_pdn_ids: string[];
+          p_reason: string;
         };
         Returns: string;
       };

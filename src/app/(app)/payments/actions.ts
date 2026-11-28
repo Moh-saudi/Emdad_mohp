@@ -23,22 +23,54 @@ export async function createPaymentAction(
 
   const stageId = String(formData.get("payment_stage_id") || "").trim();
   const source = String(formData.get("funding_source") || "").trim() as FundingSource;
-  const requestedAmount = parseFloat(String(formData.get("requested_amount") || "0"));
+  const selectionMode =
+    String(formData.get("selection_mode") || "auto").trim() === "manual"
+      ? "manual"
+      : "auto";
 
   if (!stageId || (source !== "treasury" && source !== "self_funding")) {
     return { error: "يرجى اختيار مرحلة الصرف ومصدر التمويل" };
   }
 
-  if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
-    return { error: "المبلغ المطلوب غير صالح" };
-  }
-
   const supabase = await createClient();
-  const { data: paymentId, error } = await supabase.rpc("create_payment", {
-    p_stage_id: stageId,
-    p_requested: Number(requestedAmount.toFixed(2)),
-    p_source: source,
-  });
+  let paymentId: string | null = null;
+  let error: any = null;
+
+  if (selectionMode === "manual") {
+    const pdnIds = Array.from(
+      new Set(formData.getAll("pdn_ids").map((v) => String(v).trim()).filter(Boolean))
+    );
+    const selectionReason = String(formData.get("selection_reason") || "").trim();
+
+    if (pdnIds.length === 0) {
+      return { error: "يرجى اختيار إذن تسليم واحد على الأقل للتجميعة اليدوية" };
+    }
+    if (selectionReason.length < 3) {
+      return { error: "يرجى إدخال سبب التجميعة الخاصة (3 أحرف على الأقل)" };
+    }
+
+    const res = await supabase.rpc("create_manual_payment", {
+      p_stage_id: stageId,
+      p_source: source,
+      p_pdn_ids: pdnIds,
+      p_reason: selectionReason,
+    });
+    paymentId = res.data;
+    error = res.error;
+  } else {
+    const requestedAmount = parseFloat(String(formData.get("requested_amount") || "0"));
+    if (!Number.isFinite(requestedAmount) || requestedAmount <= 0) {
+      return { error: "المبلغ المطلوب غير صالح" };
+    }
+
+    const res = await supabase.rpc("create_payment", {
+      p_stage_id: stageId,
+      p_requested: Number(requestedAmount.toFixed(2)),
+      p_source: source,
+    });
+    paymentId = res.data;
+    error = res.error;
+  }
 
   if (error || !paymentId) {
     return { error: parseSupabaseError(error) };

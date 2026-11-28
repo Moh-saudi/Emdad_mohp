@@ -14,8 +14,14 @@ export default async function NewPaymentPage() {
       .order("stage_number"),
     supabase
       .from("priced_delivery_notes")
-      .select("amount")
-      .eq("status", "unpaid"),
+      .select(
+        "id, pdn_number, pdn_date, supplier_name, amount, supply_order_date, supply_order_requests(sor_number, technical_bodies(name_ar))"
+      )
+      .eq("status", "unpaid")
+      .order("supply_order_date", { ascending: true })
+      .order("pdn_date", { ascending: true })
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true }),
   ]);
 
   const totalUnpaidPdns = (unpaidPdns || []).reduce(
@@ -30,18 +36,31 @@ export default async function NewPaymentPage() {
     fiscal_label: (st as any).fiscal_years?.label || "",
   }));
 
+  const unpaidPdnOptions = (unpaidPdns || []).map((p: any, idx: number) => ({
+    id: p.id,
+    queue_order: idx + 1,
+    pdn_number: p.pdn_number,
+    pdn_date: p.pdn_date,
+    supply_order_date: p.supply_order_date,
+    supplier_name: p.supplier_name,
+    amount: Number(p.amount),
+    sor_number: p.supply_order_requests?.sor_number || "—",
+    technical_body_name: p.supply_order_requests?.technical_bodies?.name_ar || "—",
+  }));
+
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-slate-900">إنشاء مدفوعة جديدة</h1>
         <p className="text-sm text-slate-500">
-          تحديد المرحلة ومصدر التمويل والمبلغ المطلوب ليتم اختيار الأذون آلياً
+          تحديد المرحلة ومصدر التمويل، ثم اختيار الأذون آلياً حسب الدور أو يدوياً في تجميعة خاصة
         </p>
       </div>
 
       <CreatePaymentForm
         stages={stageOptions}
         totalUnpaidPdns={totalUnpaidPdns}
+        unpaidPdns={unpaidPdnOptions}
       />
     </div>
   );

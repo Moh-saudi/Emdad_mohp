@@ -79,7 +79,7 @@ export default async function PaymentDetailPage({
             </Link>{" "}
             / #{payment.payment_number}
           </div>
-          <div className="mt-1 flex items-center gap-3">
+          <div className="mt-1 flex flex-wrap items-center gap-3">
             <h1 className="text-2xl font-bold text-slate-900">
               مدفوعة رقم #{payment.payment_number}
             </h1>
@@ -88,11 +88,24 @@ export default async function PaymentDetailPage({
             >
               {badge.label}
             </span>
+            {payment.selection_mode === "manual" && (
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-800">
+                تجميعة يدوية (استثناء من الدور)
+              </span>
+            )}
           </div>
         </div>
 
         <PaymentActions paymentId={id} status={payment.status} role={user.role} />
       </div>
+
+      {/* Manual selection governance notice */}
+      {payment.selection_mode === "manual" && payment.selection_reason && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="font-bold">سبب التجميعة اليدوية المسجل:</div>
+          <div className="mt-1 text-xs">{payment.selection_reason}</div>
+        </div>
+      )}
 
       {/* Cancelled info */}
       {payment.status === "cancelled" && (
