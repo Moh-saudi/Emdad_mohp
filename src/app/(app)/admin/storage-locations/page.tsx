@@ -3,7 +3,7 @@ import { requirePagePermission } from "@/lib/auth-server";
 import StorageLocationsClient from "./StorageLocationsClient";
 
 export default async function StorageLocationsPage() {
-  await requirePagePermission("MANAGE_COMPANIES_STORAGE");
+  const user = await requirePagePermission("MANAGE_COMPANIES_STORAGE");
   const supabase = await createClient();
 
   const { data: locations } = await supabase
@@ -20,7 +20,7 @@ export default async function StorageLocationsPage() {
         </p>
       </div>
 
-      <StorageLocationsClient locations={locations || []} />
+      <StorageLocationsClient locations={locations || []} canEdit={user.role === "admin"} />
     </div>
   );
 }

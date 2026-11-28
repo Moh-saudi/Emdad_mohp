@@ -83,10 +83,14 @@ export async function updateCompanyAction(
   taxNumber: string,
   phone: string
 ): Promise<{ error: string | null }> {
+  let actor;
   try {
-    await requireActionPermission("MANAGE_COMPANIES_STORAGE");
+    actor = await requireActionPermission("MANAGE_COMPANIES_STORAGE");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
+  }
+  if (actor.role !== "admin") {
+    return { error: "تعديل بيانات الشركات متاح لمدير النظام فقط" };
   }
 
   const trimmed = nameAr.trim();
@@ -130,10 +134,14 @@ export async function toggleCompanyAction(
   id: string,
   isActive: boolean
 ): Promise<{ error: string | null }> {
+  let actor;
   try {
-    await requireActionPermission("MANAGE_COMPANIES_STORAGE");
+    actor = await requireActionPermission("MANAGE_COMPANIES_STORAGE");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
+  }
+  if (actor.role !== "admin") {
+    return { error: "تعديل بيانات الشركات متاح لمدير النظام فقط" };
   }
 
   const supabase = await createClient();

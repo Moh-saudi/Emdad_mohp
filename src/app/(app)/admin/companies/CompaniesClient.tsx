@@ -17,8 +17,10 @@ export interface CompanyRow {
 
 export default function CompaniesClient({
   companies,
+  canEdit = false,
 }: {
   companies: CompanyRow[];
+  canEdit?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(addCompanyAction, {
     error: null,
@@ -156,13 +158,13 @@ export default function CompaniesClient({
                 <th>السجل الضريبي</th>
                 <th>الهاتف</th>
                 <th>الحالة</th>
-                <th>إجراءات</th>
+                {canEdit && <th>إجراءات</th>}
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-slate-500">
+                  <td colSpan={canEdit ? 5 : 4} className="py-8 text-center text-slate-500">
                     لا توجد شركات مسجلة
                   </td>
                 </tr>
@@ -224,47 +226,49 @@ export default function CompaniesClient({
                         {c.is_active ? "نشطة" : "معطّلة"}
                       </span>
                     </td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        {editingId === c.id ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={isMutating}
-                              onClick={() => handleSave(c.id)}
-                              className="btn-primary px-3 py-1 text-xs"
-                            >
-                              حفظ
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingId(null)}
-                              className="btn-secondary px-3 py-1 text-xs"
-                            >
-                              إلغاء
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => startEdit(c)}
-                              className="btn-secondary px-3 py-1 text-xs"
-                            >
-                              تعديل
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isMutating}
-                              onClick={() => handleToggle(c.id, c.is_active)}
-                              className="btn-secondary px-3 py-1 text-xs"
-                            >
-                              {c.is_active ? "تعطيل" : "تفعيل"}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    {canEdit && (
+                      <td>
+                        <div className="flex items-center gap-2">
+                          {editingId === c.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isMutating}
+                                onClick={() => handleSave(c.id)}
+                                className="btn-primary px-3 py-1 text-xs"
+                              >
+                                حفظ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                className="btn-secondary px-3 py-1 text-xs"
+                              >
+                                إلغاء
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => startEdit(c)}
+                                className="btn-secondary px-3 py-1 text-xs"
+                              >
+                                تعديل
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isMutating}
+                                onClick={() => handleToggle(c.id, c.is_active)}
+                                className="btn-secondary px-3 py-1 text-xs"
+                              >
+                                {c.is_active ? "تعطيل" : "تفعيل"}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

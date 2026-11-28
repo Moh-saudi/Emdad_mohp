@@ -16,8 +16,10 @@ export interface StorageLocationRow {
 
 export default function StorageLocationsClient({
   locations,
+  canEdit = false,
 }: {
   locations: StorageLocationRow[];
+  canEdit?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(
     addStorageLocationAction,
@@ -128,13 +130,13 @@ export default function StorageLocationsClient({
                 <th>اسم مكان التخزين</th>
                 <th>النوع</th>
                 <th>الحالة</th>
-                <th>إجراءات</th>
+                {canEdit && <th>إجراءات</th>}
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center text-slate-500">
+                  <td colSpan={canEdit ? 4 : 3} className="py-8 text-center text-slate-500">
                     لا توجد أماكن تخزين مسجلة
                   </td>
                 </tr>
@@ -190,47 +192,49 @@ export default function StorageLocationsClient({
                         {loc.is_active ? "نشط" : "معطّل"}
                       </span>
                     </td>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        {editingId === loc.id ? (
-                          <>
-                            <button
-                              type="button"
-                              disabled={isMutating}
-                              onClick={() => handleSave(loc.id)}
-                              className="btn-primary px-3 py-1 text-xs"
-                            >
-                              حفظ
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingId(null)}
-                              className="btn-secondary px-3 py-1 text-xs"
-                            >
-                              إلغاء
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => startEdit(loc)}
-                              className="btn-secondary px-3 py-1 text-xs"
-                            >
-                              تعديل
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isMutating}
-                              onClick={() => handleToggle(loc.id, loc.is_active)}
-                              className="btn-secondary px-3 py-1 text-xs"
-                            >
-                              {loc.is_active ? "تعطيل" : "تفعيل"}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                    {canEdit && (
+                      <td>
+                        <div className="flex items-center gap-2">
+                          {editingId === loc.id ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={isMutating}
+                                onClick={() => handleSave(loc.id)}
+                                className="btn-primary px-3 py-1 text-xs"
+                              >
+                                حفظ
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setEditingId(null)}
+                                className="btn-secondary px-3 py-1 text-xs"
+                              >
+                                إلغاء
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => startEdit(loc)}
+                                className="btn-secondary px-3 py-1 text-xs"
+                              >
+                                تعديل
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isMutating}
+                                onClick={() => handleToggle(loc.id, loc.is_active)}
+                                className="btn-secondary px-3 py-1 text-xs"
+                              >
+                                {loc.is_active ? "تعطيل" : "تفعيل"}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}

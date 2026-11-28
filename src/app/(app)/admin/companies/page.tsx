@@ -3,7 +3,7 @@ import { requirePagePermission } from "@/lib/auth-server";
 import CompaniesClient from "./CompaniesClient";
 
 export default async function CompaniesPage() {
-  await requirePagePermission("MANAGE_COMPANIES_STORAGE");
+  const user = await requirePagePermission("MANAGE_COMPANIES_STORAGE");
   const supabase = await createClient();
 
   const { data: companies } = await supabase
@@ -20,7 +20,7 @@ export default async function CompaniesPage() {
         </p>
       </div>
 
-      <CompaniesClient companies={companies || []} />
+      <CompaniesClient companies={companies || []} canEdit={user.role === "admin"} />
     </div>
   );
 }

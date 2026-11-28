@@ -74,10 +74,14 @@ export async function updateStorageLocationAction(
   nameAr: string,
   locationType: "main" | "branch"
 ): Promise<{ error: string | null }> {
+  let actor;
   try {
-    await requireActionPermission("MANAGE_COMPANIES_STORAGE");
+    actor = await requireActionPermission("MANAGE_COMPANIES_STORAGE");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
+  }
+  if (actor.role !== "admin") {
+    return { error: "تعديل أماكن التخزين متاح لمدير النظام فقط" };
   }
 
   const trimmed = nameAr.trim();
@@ -111,10 +115,14 @@ export async function toggleStorageLocationAction(
   id: string,
   isActive: boolean
 ): Promise<{ error: string | null }> {
+  let actor;
   try {
-    await requireActionPermission("MANAGE_COMPANIES_STORAGE");
+    actor = await requireActionPermission("MANAGE_COMPANIES_STORAGE");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
+  }
+  if (actor.role !== "admin") {
+    return { error: "تعديل أماكن التخزين متاح لمدير النظام فقط" };
   }
 
   const supabase = await createClient();
