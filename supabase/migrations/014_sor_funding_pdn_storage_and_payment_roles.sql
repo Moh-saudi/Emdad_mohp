@@ -26,6 +26,11 @@ select
   coalesce(sum(p.amount), 0)::numeric(18,2)                   as covered_amount,
   (s.total_amount - coalesce(sum(p.amount), 0))::numeric(18,2) as remaining_amount,
   round(coalesce(sum(p.amount), 0) / s.total_amount * 100, 2) as coverage_pct,
+  s.is_returned,
+  s.return_reason,
+  s.returned_by,
+  s.returned_at,
+  s.updated_by,
   s.funding_source
 from public.supply_order_requests s
 left join public.priced_delivery_notes p on p.sor_id = s.id
