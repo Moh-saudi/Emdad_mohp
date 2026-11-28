@@ -19,6 +19,11 @@ import {
 } from "@/lib/org-levels";
 import { getExpandedUserScope } from "@/lib/scoping";
 import DashboardCharts from "@/components/DashboardCharts";
+import AnimatedBentoDashboard, {
+  type BentoKpiItem,
+  type DonutSegment,
+  type MonthlyPoint,
+} from "@/components/AnimatedBentoDashboard";
 
 interface DashboardPageProps {
   searchParams: Promise<{
@@ -83,7 +88,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   const { data: allPdns } = await supabase
     .from("priced_delivery_notes")
-    .select("id, sor_id, amount, status, payment_id");
+    .select("id, sor_id, amount, status, payment_id, pdn_date");
 
   const filteredPdns = (allPdns || []).filter((p) => {
     if (selectedFY || params.technical_body_id || params.category_id) {
@@ -112,6 +117,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     .filter((p) => p.status === "unpaid")
     .reduce((acc, p) => acc + Number(p.amount), 0);
 
+  const draftPayments = paymentList.filter((p) => p.status === "draft");
   const forwardedPayments = paymentList.filter((p) => p.status === "forwarded");
   const issuedPayments = paymentList.filter((p) => p.status === "letter_issued");
 
@@ -328,39 +334,221 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       (todayPays || []).length;
   }
 
+  // Build 12-month time series for AnimatedBentoDashboard
+  const ARABIC_MONTHS = [
+    "يناير",
+    "فبراير",
+    "مارس",
+    "أبريل",
+    "مايو",
+    "يونيو",
+    "يوليو",
+    "أغسطس",
+    "سبتمبر",
+    "أكتوبر",
+    "نوفمبر",
+    "ديسمبر",
+  ];
+  const nowDate = new Date();
+  const monthBuckets = new Map<string, MonthlyPoint>();
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(nowDate.getFullYear(), nowDate.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    monthBuckets.set(key, {
+      key,
+      label: ARABIC_MONTHS[d.getMonth()],
+      sorAmount: 0,
+      pdnAmount: 0,
+      paidAmount: 0,
+      count: 0,
+    });
+  }
+  for (const s of sorList) {
+    const k = String(s.request_date || "").slice(0, 7);
+    const b = monthBuckets.get(k);
+    if (b) {
+      b.sorAmount += Number(s.total_amount || 0);
+      b.count += 1;
+    }
+  }
+  for (const p of filteredPdns) {
+    const k = String(p.pdn_date || "").slice(0, 7);
+    const b = monthBuckets.get(k);
+    if (b) {
+      b.pdnAmount += Number(p.amount || 0);
+      if (p.status === "paid") b.paidAmount += Number(p.amount || 0);
+    }
+  }
+  const monthlySeries = Array.from(monthBuckets.values());
+
+  const donutSegments: DonutSegment[] = [
+    {
+      id: "paid",
+      label: "تم مخاطبة المالية",
+      amount: amountPaidIssued,
+      color: "#10b981",
+      dotCls: "bg-emerald-500",
+    },
+    {
+      id: "in_progress",
+      label: "قيد السداد / الترحيل",
+      amount: amountDraftOrForwarded,
+      color: "#0ea5e9",
+      dotCls: "bg-sky-500",
+    },
+    {
+      id: "unpaid",
+      label: "أذون غير مدفوعة",
+      amount: unpaidPdnTotal,
+      color: "#f59e0b",
+      dotCls: "bg-amber-500",
+    },
+    {
+      id: "uncovered",
+      label: "متبقي على الطلبات",
+      amount: totalRemaining,
+      color: "#94a3b8",
+      dotCls: "bg-slate-400",
+    },
+  ];
+
+  const overallCoveragePct =
+    totalSorValue > 0 ? Math.min(100, (totalPdnRecorded / totalSorValue) * 100) : 0;
+
+  const bentoKpis: BentoKpiItem[] = [
+    {
+      id: "sor_total",
+      title: "إجمالي قيمة طلبات الإمداد",
+      numericValue: totalSorValue,
+      isMoney: true,
+      subtitle: `${sorList.length} طلب إمداد مسجل`,
+      badgeText: `${completeSorCount} مكتمل`,
+      badgeCls: "bg-emerald-100 text-emerald-800",
+      iconName: "file",
+      iconCls: "bg-slate-100 text-slate-700",
+      href: "/sor",
+    },
+    {
+      id: "pdn_total",
+      title: "إجمالي الأذون المسجّلة",
+      numericValue: totalPdnRecorded,
+      isMoney: true,
+      subtitle: `${filteredPdns.length} إذن تسليم مسعّر`,
+      badgeText: `${formatPercent(overallCoveragePct)} تغطية`,
+      badgeCls: "bg-sky-100 text-sky-800",
+      iconName: "receipt",
+      iconCls: "bg-sky-50 text-sky-700",
+      href: "/pdn",
+    },
+    {
+      id: "sor_remaining",
+      title: "المتبقي للتغطية على الطلبات",
+      numericValue: totalRemaining,
+      isMoney: true,
+      subtitle: `${openSorCount} طلب مفتوح للتسعير`,
+      badgeText: openSorCount > 0 ? "قيد التغطية" : "مغطى",
+      badgeCls: "bg-amber-100 text-amber-800",
+      iconName: "clock",
+      iconCls: "bg-amber-50 text-amber-700",
+      href: "/sor?status=open",
+    },
+    {
+      id: "pdn_unpaid",
+      title: "أذون غير مدفوعة (عليها الدور)",
+      numericValue: unpaidPdnTotal,
+      isMoney: true,
+      subtitle: "متاحة للاختيار الآلي أو اليدوي",
+      badgeText: "جاهزة للصرف",
+      badgeCls: "bg-rose-100 text-rose-800",
+      iconName: "layers",
+      iconCls: "bg-rose-50 text-rose-700",
+      href: "/pdn?status=unpaid",
+    },
+    {
+      id: "pay_in_process",
+      title: "مدفوعات قيد المسودة والترحيل",
+      numericValue: amountDraftOrForwarded,
+      isMoney: true,
+      subtitle: `${draftPayments.length} مسودة • ${forwardedPayments.length} مرحّلة`,
+      badgeText: "قيد الإجراء",
+      badgeCls: "bg-indigo-100 text-indigo-800",
+      iconName: "card",
+      iconCls: "bg-indigo-50 text-indigo-700",
+      href: "/payments",
+    },
+    {
+      id: "pay_issued",
+      title: "تم مخاطبة المالية للدفع",
+      numericValue: amountPaidIssued,
+      isMoney: true,
+      subtitle: `${issuedPayments.length} خطاب صرف صادر`,
+      badgeText: "صادر",
+      badgeCls: "bg-emerald-100 text-emerald-800",
+      iconName: "check",
+      iconCls: "bg-emerald-50 text-emerald-700",
+      href: "/payments?status=letter_issued",
+    },
+    {
+      id: "treasury_share",
+      title: "منصرف الخزانة العامة",
+      numericValue: treasuryAmount,
+      isMoney: true,
+      subtitle: "مدفوعات ممولة من الخزانة",
+      iconName: "trend",
+      iconCls: "bg-teal-50 text-teal-700",
+      href: "/payments",
+    },
+    {
+      id: "self_funding_share",
+      title: "منصرف التمويل الذاتي",
+      numericValue: selfFundingAmount,
+      isMoney: true,
+      subtitle: "مدفوعات من الموارد الذاتية",
+      iconName: "activity",
+      iconCls: "bg-purple-50 text-purple-700",
+      href: "/payments",
+    },
+  ];
+
+  const todayFormatted = new Intl.DateTimeFormat("ar-EG", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(nowDate);
+
+  const primaryAction =
+    role === "finance_entry"
+      ? { href: "/sor/new", label: "تسجيل طلب إمداد" }
+      : role === "contracts"
+      ? { href: "/pdn/new", label: "تسجيل إذن تسليم" }
+      : role === "finance_letters"
+      ? { href: "/payments", label: "مراجعة الخطابات" }
+      : role === "admin"
+      ? { href: "/admin/users", label: "إدارة المستخدمين" }
+      : { href: "/pdn?status=unpaid", label: "الأذون التي عليها الدور" };
+
+  const secondaryAction =
+    role === "admin"
+      ? { href: "/admin/audit", label: "سجل الحركات الرقابي" }
+      : { href: "/payments", label: "المدفوعات والخطابات" };
+
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
-        <div className="flex items-center gap-3.5">
-          <div className="stat-icon bg-teal-600 text-white shadow-xs">
-            <BarChart3 className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900">
-              لوحة القيادة والمتابعة — {ROLE_LABELS[role]}
-            </h1>
-            <p className="text-xs text-slate-500">
-              المرصد التحليلي لطلبات أوامر الإمداد وأذون التسليم والمدفوعات
-            </p>
-          </div>
-        </div>
-
-        <div className="no-print flex flex-wrap items-center gap-2">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-            <span className="text-slate-500">طلبات مكتملة: </span>
-            <span className="font-bold text-emerald-700">{completeSorCount}</span>
-            <span className="mx-2 text-slate-300">|</span>
-            <span className="text-slate-500">مفتوحة: </span>
-            <span className="font-bold text-amber-700">{openSorCount}</span>
-          </div>
-
-          <a href="/api/export/sor" className="btn-primary btn-sm">
-            <Download className="h-3.5 w-3.5" />
-            <span>تصدير إكسل</span>
-          </a>
-        </div>
-      </div>
+      <AnimatedBentoDashboard
+        userName={user.fullName}
+        roleLabel={ROLE_LABELS[role]}
+        todayLabel={todayFormatted}
+        attentionText={`${openSorCount} طلبات مفتوحة للتغطية • ${forwardedPayments.length} مدفوعات بانتظار الخطاب • ${completeSorCount} طلبات مكتملة`}
+        primaryAction={primaryAction}
+        secondaryAction={secondaryAction}
+        monthlySeries={monthlySeries}
+        donutSegments={donutSegments}
+        donutTitle="توزيع الموقف المالي"
+        donutSubtitle="نسبة كل مرحلة من إجمالي المنظومة"
+        donutCenterLabel="الإجمالي"
+        kpis={bentoKpis}
+      />
 
       {/* Filters */}
       <form
@@ -431,153 +619,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
         </div>
       </form>
-
-      {/* Role-Specific Stat Cards */}
-      {(role === "admin" || role === "supervisor" || role === "department_manager" || role === "viewer") && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <StatCard
-            title="إجمالي قيمة طلبات الإمداد"
-            value={formatMoney(totalSorValue)}
-            subtitle={`${sorList.length} طلب مسجل`}
-            icon={<FileText className="h-5 w-5" />}
-            iconClass="bg-slate-100 text-slate-700"
-          />
-          <StatCard
-            title="إجمالي الأذون المسجّلة"
-            value={formatMoney(totalPdnRecorded)}
-            subtitle={`${filteredPdns.length} إذن تسليم`}
-            icon={<Receipt className="h-5 w-5" />}
-            iconClass="bg-sky-50 text-sky-700"
-          />
-          <StatCard
-            title="المتبقي للتغطية على الطلبات"
-            value={formatMoney(totalRemaining)}
-            subtitle="رصيد غير مغطى بأذون"
-            icon={<Clock className="h-5 w-5" />}
-            iconClass="bg-amber-50 text-amber-700"
-          />
-          <StatCard
-            title="أذون غير مدفوعة (متاحة للصرف)"
-            value={formatMoney(unpaidPdnTotal)}
-            subtitle="جاهزة للاختيار الآلي"
-            icon={<Receipt className="h-5 w-5" />}
-            iconClass="bg-rose-50 text-rose-700"
-          />
-          <StatCard
-            title="مبالغ قيد المسودة أو الترحيل"
-            value={formatMoney(amountDraftOrForwarded)}
-            subtitle="بانتظار إصدار الخطاب"
-            icon={<CreditCard className="h-5 w-5" />}
-            iconClass="bg-indigo-50 text-indigo-700"
-          />
-          <StatCard
-            title="إجمالي المدفوع (خطابات صادرة)"
-            value={formatMoney(amountPaidIssued)}
-            subtitle={`${issuedPayments.length} خطاب صادر`}
-            icon={<CheckCircle2 className="h-5 w-5" />}
-            iconClass="bg-emerald-50 text-emerald-700"
-          />
-        </div>
-      )}
-
-      {role === "finance_entry" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            title="إجمالي قيمة طلبات الإمداد"
-            value={formatMoney(totalSorValue)}
-            subtitle={`${sorList.length} طلب مسجل`}
-            icon={<FileText className="h-5 w-5" />}
-            iconClass="bg-teal-50 text-teal-700"
-          />
-          <StatCard
-            title="المغطى بأذون التسليم"
-            value={formatMoney(totalPdnRecorded)}
-            subtitle="قيمة الأذون المسجلة"
-            icon={<Receipt className="h-5 w-5" />}
-            iconClass="bg-sky-50 text-sky-700"
-          />
-          <StatCard
-            title="المتبقي للتغطية"
-            value={formatMoney(totalRemaining)}
-            subtitle={`${openSorCount} طلب مفتوح`}
-            icon={<Clock className="h-5 w-5" />}
-            iconClass="bg-amber-50 text-amber-700"
-          />
-          <StatCard
-            title="الطلبات المكتملة 100%"
-            value={String(completeSorCount)}
-            subtitle="مغطاة بالكامل"
-            icon={<CheckCircle2 className="h-5 w-5" />}
-            iconClass="bg-emerald-50 text-emerald-700"
-          />
-        </div>
-      )}
-
-      {role === "contracts" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            title="أذون غير مدفوعة (متاحة للصرف)"
-            value={formatMoney(unpaidPdnTotal)}
-            subtitle="جاهزة لإنشاء مدفوعة"
-            icon={<Receipt className="h-5 w-5" />}
-            iconClass="bg-rose-50 text-rose-700"
-          />
-          <StatCard
-            title="إجمالي الأذون المسجّلة"
-            value={formatMoney(totalPdnRecorded)}
-            subtitle={`${filteredPdns.length} إذن تسليم`}
-            icon={<FileText className="h-5 w-5" />}
-            iconClass="bg-sky-50 text-sky-700"
-          />
-          <StatCard
-            title="مدفوعات قيد المسودة أو الترحيل"
-            value={formatMoney(amountDraftOrForwarded)}
-            subtitle="تنتظر إجراء المالية"
-            icon={<CreditCard className="h-5 w-5" />}
-            iconClass="bg-amber-50 text-amber-700"
-          />
-          <StatCard
-            title="المتبقي على طلبات الإمداد"
-            value={formatMoney(totalRemaining)}
-            subtitle={`${openSorCount} طلب متاح للإضافة`}
-            icon={<Clock className="h-5 w-5" />}
-            iconClass="bg-teal-50 text-teal-700"
-          />
-        </div>
-      )}
-
-      {role === "finance_letters" && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            title="مدفوعات مرحّلة بانتظار الخطاب"
-            value={String(forwardedPayments.length)}
-            subtitle="جاهزة لإصدار الخطاب الرسمي"
-            icon={<Clock className="h-5 w-5" />}
-            iconClass="bg-amber-50 text-amber-700"
-          />
-          <StatCard
-            title="قيمة المدفوعات المرحّلة"
-            value={formatMoney(amountForwarded)}
-            subtitle="بانتظار الاعتماد والطباعة"
-            icon={<CreditCard className="h-5 w-5" />}
-            iconClass="bg-sky-50 text-sky-700"
-          />
-          <StatCard
-            title="الخطابات الصادرة"
-            value={String(issuedPayments.length)}
-            subtitle="خطابات معتمدة"
-            icon={<CheckCircle2 className="h-5 w-5" />}
-            iconClass="bg-emerald-50 text-emerald-700"
-          />
-          <StatCard
-            title="إجمالي المبالغ الصادرة بخطابات"
-            value={formatMoney(amountPaidIssued)}
-            subtitle="مسددة لوزارة المالية"
-            icon={<FileText className="h-5 w-5" />}
-            iconClass="bg-teal-50 text-teal-700"
-          />
-        </div>
-      )}
 
       {/* Visual Charts & 4-Stage Pipeline */}
       <DashboardCharts
