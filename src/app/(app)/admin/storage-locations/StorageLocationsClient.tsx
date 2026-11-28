@@ -36,6 +36,17 @@ export default function StorageLocationsClient({
     const hit = locations.find((l) => normalizeArabicText(l.name_ar) === n);
     return hit ? `مكان التخزين "${hit.name_ar}" مسجل من قبل ولا يمكن تكراره` : null;
   }, [locations, newName]);
+
+  const similarNames = useMemo(() => {
+    const n = normalizeArabicText(newName);
+    if (n.length < 3 || exactDuplicate) return [];
+    return locations
+      .filter((l) => {
+        const ln = normalizeArabicText(l.name_ar);
+        return ln.includes(n) || n.includes(ln);
+      })
+      .slice(0, 4);
+  }, [locations, newName, exactDuplicate]);
   const [editName, setEditName] = useState("");
   const [editType, setEditType] = useState<"main" | "branch">("main");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -110,6 +121,12 @@ export default function StorageLocationsClient({
         {exactDuplicate && (
           <div className="alert-error" role="alert">
             {exactDuplicate}
+          </div>
+        )}
+        {similarNames.length > 0 && (
+          <div className="alert-warning">
+            تنبيه: توجد أماكن تخزين مسجلة بأسماء مشابهة:{" "}
+            {similarNames.map((s) => s.name_ar).join(" ، ")}
           </div>
         )}
         <div>
