@@ -221,7 +221,7 @@ export default async function PaymentDetailPage({
                 <th>رقم الإذن</th>
                 <th>تاريخ الإذن</th>
                 <th>المورد</th>
-                <th>رقم الطلب (SOR)</th>
+                <th>رقم طلب الإمداد</th>
                 <th>الجهة الفنية</th>
                 <th>تاريخ أمر التوريد</th>
                 <th>المبلغ</th>

@@ -80,7 +80,7 @@ export async function GET(request: NextRequest) {
       "رقم الإذن": r.pdn_number,
       "تاريخ الإذن": r.pdn_date,
       "المورد": r.supplier_name,
-      "رقم الطلب (SOR)": sor?.sor_number || "",
+      "رقم طلب الإمداد": sor?.sor_number || "",
       "الجهة الفنية": sor ? bodyMap.get(sor.technical_body_id) || "" : "",
       "الفئة": catMap.get(r.category_id) || "",
       "تاريخ أمر التوريد": r.supply_order_date,

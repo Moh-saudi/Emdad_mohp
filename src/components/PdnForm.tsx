@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import type { CategoryNode } from "@/components/CascadingCategorySelect";
 import type { PdnFormState } from "@/app/(app)/pdn/actions";
-import { formatMoney, moneyToArabicWords } from "@/lib/format";
+import { formatDate, formatMoney, moneyToArabicWords } from "@/lib/format";
 
 export interface SorOption {
   id: string;
@@ -14,6 +14,7 @@ export interface SorOption {
   remaining_amount: number;
   category_id: string;
   funding_source?: "treasury" | "self_funding";
+  request_date?: string;
 }
 
 export interface CompanyOption {
@@ -92,6 +93,10 @@ export default function PdnForm({
   const [selectedSorId, setSelectedSorId] = useState(
     initialData?.sor_id || defaultSorId || ""
   );
+  const [pdnDate, setPdnDate] = useState(initialData?.pdn_date || "");
+  const [supplyOrderDate, setSupplyOrderDate] = useState(
+    initialData?.supply_order_date || ""
+  );
   const [amountInput, setAmountInput] = useState(
     initialData?.amount !== undefined ? String(initialData.amount) : ""
   );
@@ -104,6 +109,8 @@ export default function PdnForm({
     setSelectedStorageId("");
     setSelectedCompanyId("");
     setSelectedSorId(defaultSorId || "");
+    setPdnDate("");
+    setSupplyOrderDate("");
     setAmountInput("");
     setFormKey((k) => k + 1);
     router.refresh();
@@ -184,6 +191,18 @@ export default function PdnForm({
     validPositiveAmount &&
     parsedAmount > effectiveRemaining;
 
+  const dateValidationError = useMemo(() => {
+    if (selectedSor?.request_date && pdnDate && pdnDate > selectedSor.request_date) {
+      return `تاريخ إذن التسليم المسعّر يجب أن يكون قبل تاريخ طلب أمر الإمداد (${formatDate(
+        selectedSor.request_date
+      )})`;
+    }
+    if (pdnDate && supplyOrderDate && supplyOrderDate < pdnDate) {
+      return "تاريخ أمر التوريد يجب أن يكون بعد تاريخ إذن التسليم المسعّر";
+    }
+    return null;
+  }, [selectedSor, pdnDate, supplyOrderDate]);
+
   return (
     <>
       {popupData && (
@@ -242,7 +261,7 @@ export default function PdnForm({
               dir="ltr"
               defaultValue={initialData?.pdn_number || ""}
               className="input-field text-left"
-              placeholder="مثال: PDN-2026-001"
+              placeholder="مثال: 2026-001"
             />
           </div>
 
@@ -256,7 +275,8 @@ export default function PdnForm({
               type="date"
               required
               dir="ltr"
-              defaultValue={initialData?.pdn_date || ""}
+              value={pdnDate}
+              onChange={(e) => setPdnDate(e.target.value)}
               className="input-field text-left"
             />
           </div>
@@ -271,7 +291,8 @@ export default function PdnForm({
               type="date"
               required
               dir="ltr"
-              defaultValue={initialData?.supply_order_date || ""}
+              value={supplyOrderDate}
+              onChange={(e) => setSupplyOrderDate(e.target.value)}
               className="input-field text-left"
             />
           </div>
@@ -306,7 +327,7 @@ export default function PdnForm({
           {/* 5. رقم طلب الإمداد + بياناته التلقائية */}
           <div className="sm:col-span-2 space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-4">
             <label className="block text-sm font-semibold text-slate-800">
-              رقم طلب أمر الإمداد (SOR) *
+              رقم طلب أمر الإمداد *
             </label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <input
@@ -333,7 +354,7 @@ export default function PdnForm({
             </div>
 
             <input type="hidden" name="category_id" value={effectiveCategoryId} />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <div className="detail-cell bg-white">
                 <div className="detail-label">الفئة (تلقائي)</div>
                 <div className="detail-value text-xs">
@@ -348,6 +369,12 @@ export default function PdnForm({
                     : selectedSor
                     ? "الخزانة"
                     : "—"}
+                </div>
+              </div>
+              <div className="detail-cell bg-white">
+                <div className="detail-label">تاريخ طلب الإمداد</div>
+                <div className="detail-value text-xs">
+                  {selectedSor?.request_date ? formatDate(selectedSor.request_date) : "—"}
                 </div>
               </div>
               <div className="detail-cell bg-white">
@@ -442,10 +469,16 @@ export default function PdnForm({
           )}
         </div>
 
+        {dateValidationError && (
+          <div className="alert-error" role="alert">
+            {dateValidationError}
+          </div>
+        )}
+
         <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
           <button
             type="submit"
-            disabled={isPending || exceedsRemaining}
+            disabled={isPending || exceedsRemaining || Boolean(dateValidationError)}
             className="btn-primary"
           >
             {isPending ? "جاري الحفظ..." : submitLabel}

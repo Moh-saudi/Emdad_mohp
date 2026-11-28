@@ -158,7 +158,7 @@ export default function PaymentLetter({
                 <th className="border border-slate-400 px-2 py-2">رقم الإذن</th>
                 <th className="border border-slate-400 px-2 py-2">تاريخ الإذن</th>
                 <th className="border border-slate-400 px-2 py-2">المورد</th>
-                <th className="border border-slate-400 px-2 py-2">رقم الطلب (SOR)</th>
+                <th className="border border-slate-400 px-2 py-2">رقم طلب الإمداد</th>
                 <th className="border border-slate-400 px-2 py-2">الجهة الفنية</th>
                 <th className="border border-slate-400 px-2 py-2">تاريخ أمر التوريد</th>
                 <th className="border border-slate-400 px-2 py-2">المبلغ</th>

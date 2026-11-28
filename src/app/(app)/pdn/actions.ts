@@ -53,14 +53,34 @@ export async function createPdnAction(
   }
 
   const supabase = await createClient();
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id, name_ar")
-    .eq("id", companyId)
-    .single();
+  const [{ data: company }, { data: sorRow }] = await Promise.all([
+    supabase
+      .from("companies")
+      .select("id, name_ar")
+      .eq("id", companyId)
+      .single(),
+    supabase
+      .from("supply_order_requests")
+      .select("id, request_date")
+      .eq("id", sorId)
+      .single(),
+  ]);
 
   if (!company) {
     return { error: "الشركة المختارة غير موجودة" };
+  }
+  if (!sorRow) {
+    return { error: "طلب أمر الإمداد المختار غير موجود" };
+  }
+  if (pdnDate > sorRow.request_date) {
+    return {
+      error: "تاريخ إذن التسليم المسعّر يجب أن يكون قبل تاريخ طلب أمر الإمداد",
+    };
+  }
+  if (supplyOrderDate < pdnDate) {
+    return {
+      error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ إذن التسليم المسعّر",
+    };
   }
 
   let storageLocation: "main" | "branch" | null = null;
@@ -164,14 +184,34 @@ export async function updatePdnAction(
   }
 
   const supabase = await createClient();
-  const { data: company } = await supabase
-    .from("companies")
-    .select("id, name_ar")
-    .eq("id", companyId)
-    .single();
+  const [{ data: company }, { data: sorRow }] = await Promise.all([
+    supabase
+      .from("companies")
+      .select("id, name_ar")
+      .eq("id", companyId)
+      .single(),
+    supabase
+      .from("supply_order_requests")
+      .select("id, request_date")
+      .eq("id", sorId)
+      .single(),
+  ]);
 
   if (!company) {
     return { error: "الشركة المختارة غير موجودة" };
+  }
+  if (!sorRow) {
+    return { error: "طلب أمر الإمداد المختار غير موجود" };
+  }
+  if (pdnDate > sorRow.request_date) {
+    return {
+      error: "تاريخ إذن التسليم المسعّر يجب أن يكون قبل تاريخ طلب أمر الإمداد",
+    };
+  }
+  if (supplyOrderDate < pdnDate) {
+    return {
+      error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ إذن التسليم المسعّر",
+    };
   }
 
   let storageLocation: "main" | "branch" | null = null;

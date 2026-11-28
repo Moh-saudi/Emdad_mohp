@@ -141,7 +141,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">أذون التسليم المسعّرة (PDN)</h1>
+          <h1 className="text-2xl font-bold text-slate-900">أذون التسليم المسعّرة</h1>
           <p className="text-sm text-slate-500">
             مرتبة تصاعدياً حسب تاريخ أمر التوريد (مفتاح الاختيار الآلي للصرف)
           </p>
@@ -282,7 +282,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
               <th>رقم الإذن</th>
               <th>تاريخ الإذن</th>
               <th>المورد</th>
-              <th>رقم الطلب (SOR)</th>
+              <th>رقم طلب الإمداد</th>
               <th>الجهة الفنية</th>
               <th>الفئة</th>
               <th>تاريخ أمر التوريد</th>

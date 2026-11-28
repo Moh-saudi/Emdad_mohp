@@ -85,8 +85,8 @@ export const CUSTOM_PERMISSION_OPTIONS: {
 }[] = [
   { key: "MANAGE_REFERENCE", label: "إضافة وتعديل الجهات الفنية والفئات" },
   { key: "RETURN_FOR_CORRECTION", label: "إرجاع السجلات للموظف للتصحيح" },
-  { key: "CREATE_SOR", label: "تسجيل وتعديل طلبات أوامر الإمداد (SOR)" },
-  { key: "CREATE_PDN", label: "تسجيل وتعديل أذون التسليم (PDN)" },
+  { key: "CREATE_SOR", label: "تسجيل وتعديل طلبات أوامر الإمداد" },
+  { key: "CREATE_PDN", label: "تسجيل وتعديل أذون التسليم" },
   { key: "CREATE_PAYMENT", label: "إنشاء وترحيل المدفوعات" },
   { key: "ISSUE_LETTER", label: "إصدار خطابات وزارة المالية" },
   { key: "VIEW_AUDIT_LOG", label: "الاطلاع على سجل الحركات الرقابي" },

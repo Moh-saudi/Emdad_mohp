@@ -24,7 +24,7 @@ export default async function NewPdnPage({
     supabase
       .from("sor_summary")
       .select(
-        "id, sor_number, technical_body_id, remaining_amount, category_id, funding_source"
+        "id, sor_number, technical_body_id, remaining_amount, category_id, funding_source, request_date"
       )
       .gt("remaining_amount", 0)
       .order("sor_number"),

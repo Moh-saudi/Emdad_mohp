@@ -52,7 +52,7 @@ export default function SorForm({
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="form-label mb-1.5 block">
-            رقم طلب أمر الإمداد (UPA) *
+            رقم طلب أمر الإمداد *
           </label>
           <input
             name="sor_number"
@@ -61,7 +61,7 @@ export default function SorForm({
             dir="ltr"
             defaultValue={initialData?.sor_number || ""}
             className="input-field text-left"
-            placeholder="مثال: SOR-2026-001"
+            placeholder="مثال: 2026-001"
           />
         </div>
 
