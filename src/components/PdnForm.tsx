@@ -11,6 +11,7 @@ import { formatDate, formatMoney, moneyToArabicWords } from "@/lib/format";
 export interface SorOption {
   id: string;
   sor_number: string;
+  total_amount?: number;
   remaining_amount: number;
   category_id: string;
   funding_source?: "treasury" | "self_funding";
@@ -409,7 +410,7 @@ export default function PdnForm({
             </div>
 
             <input type="hidden" name="category_id" value={effectiveCategoryId} />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div className="detail-cell bg-white">
                 <div className="detail-label">الفئة (تلقائي)</div>
                 <div className="detail-value text-xs">
@@ -433,7 +434,15 @@ export default function PdnForm({
                 </div>
               </div>
               <div className="detail-cell bg-white">
-                <div className="detail-label">المتبقي المتاح على الطلب</div>
+                <div className="detail-label">إجمالي قيمة طلب الإمداد</div>
+                <div className="detail-value text-xs text-slate-900">
+                  {selectedSor?.total_amount !== undefined
+                    ? formatMoney(selectedSor.total_amount)
+                    : "—"}
+                </div>
+              </div>
+              <div className="detail-cell bg-white">
+                <div className="detail-label">المتبقي على استكمال قيمة الطلب</div>
                 <div className="detail-value text-xs text-[#0f4c81]">
                   {effectiveRemaining !== null ? formatMoney(effectiveRemaining) : "—"}
                 </div>
@@ -502,7 +511,7 @@ export default function PdnForm({
             )}
             {exceedsRemaining && (
               <div className="text-xs font-bold text-red-700">
-                تنبيه: القيمة المدخلة تتجاوز المتبقي المتاح على الطلب ({formatMoney(effectiveRemaining)})!
+                تنبيه: القيمة المدخلة تتجاوز المتبقي على استكمال قيمة الطلب ({formatMoney(effectiveRemaining)})!
               </div>
             )}
           </div>
