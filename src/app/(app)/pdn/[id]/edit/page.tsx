@@ -21,11 +21,12 @@ export default async function EditPdnPage({
     { data: companies },
     { data: storageLocations },
     { data: existingPdns },
+    { data: technicalBodies },
   ] = await Promise.all([
     supabase.from("priced_delivery_notes").select("*").eq("id", id).single(),
     supabase
       .from("sor_summary")
-      .select("id, sor_number, total_amount, remaining_amount, category_id, funding_source, request_date")
+      .select("id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date")
       .order("sor_number"),
     supabase
       .from("categories")
@@ -40,12 +41,19 @@ export default async function EditPdnPage({
       .select("id, name_ar, location_type, is_active")
       .order("name_ar"),
     supabase.from("priced_delivery_notes").select("id, pdn_number"),
+    supabase.from("technical_bodies").select("id, name_ar"),
   ]);
 
   if (!pdn) notFound();
   if (pdn.status !== "unpaid") {
     redirect(`/pdn/${id}`);
   }
+
+  const bodyMap = new Map((technicalBodies || []).map((b) => [b.id, b.name_ar]));
+  const sorOptions = (sors || []).map((s) => ({
+    ...s,
+    technical_body_name: bodyMap.get(s.technical_body_id) || "—",
+  }));
 
   const boundAction = updatePdnAction.bind(null, id);
 
@@ -65,7 +73,7 @@ export default async function EditPdnPage({
 
       <PdnForm
         action={boundAction}
-        sors={sors || []}
+        sors={sorOptions}
         categories={categories || []}
         companies={(companies || []).filter(
           (c) => c.is_active || c.id === pdn.company_id

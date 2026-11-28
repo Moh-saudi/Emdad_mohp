@@ -31,7 +31,7 @@ export default async function NewPdnPage({
       .order("sor_number"),
     supabase
       .from("technical_bodies")
-      .select("id, parent_id")
+      .select("id, parent_id, name_ar")
       .order("name_ar"),
     supabase
       .from("categories")
@@ -58,15 +58,21 @@ export default async function NewPdnPage({
     allCats
   );
 
-  const scopedSors = (sors || []).filter((s) => {
-    if (scope.hasBodyScope && !scope.allowedBodyIds.has(s.technical_body_id)) {
-      return false;
-    }
-    if (scope.hasCategoryScope && !scope.allowedCategoryIds.has(s.category_id)) {
-      return false;
-    }
-    return true;
-  });
+  const bodyMap = new Map((technicalBodies || []).map((b) => [b.id, b.name_ar]));
+  const scopedSors = (sors || [])
+    .filter((s) => {
+      if (scope.hasBodyScope && !scope.allowedBodyIds.has(s.technical_body_id)) {
+        return false;
+      }
+      if (scope.hasCategoryScope && !scope.allowedCategoryIds.has(s.category_id)) {
+        return false;
+      }
+      return true;
+    })
+    .map((s) => ({
+      ...s,
+      technical_body_name: bodyMap.get(s.technical_body_id) || "—",
+    }));
 
   const scopedCats = scope.hasCategoryScope
     ? filterTreeWithAncestors(allCats, scope.allowedCategoryIds)

@@ -11,6 +11,7 @@ import { formatDate, formatMoney, moneyToArabicWords } from "@/lib/format";
 export interface SorOption {
   id: string;
   sor_number: string;
+  technical_body_name?: string;
   total_amount?: number;
   remaining_amount: number;
   category_id: string;
@@ -410,7 +411,13 @@ export default function PdnForm({
             </div>
 
             <input type="hidden" name="category_id" value={effectiveCategoryId} />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="detail-cell bg-white">
+                <div className="detail-label">جهة الطلب (تلقائي)</div>
+                <div className="detail-value text-xs">
+                  {selectedSor?.technical_body_name || "—"}
+                </div>
+              </div>
               <div className="detail-cell bg-white">
                 <div className="detail-label">الفئة (تلقائي)</div>
                 <div className="detail-value text-xs">
