@@ -1,6 +1,7 @@
-﻿"use client";
+"use client";
 
 import { useActionState, useMemo, useState, useTransition } from "react";
+import { normalizeArabicText } from "@/lib/format";
 import {
   addCompanyAction,
   toggleCompanyAction,
@@ -26,7 +27,35 @@ export default function CompaniesClient({
     error: null,
   });
   const [search, setSearch] = useState("");
+  const [newName, setNewName] = useState("");
+  const [newTax, setNewTax] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const exactDuplicate = useMemo(() => {
+    const n = normalizeArabicText(newName);
+    const t = newTax.trim().toLowerCase();
+    if (!n && !t) return null;
+    for (const c of companies) {
+      if (n && normalizeArabicText(c.name_ar) === n) {
+        return `اسم الشركة "${c.name_ar}" مسجل من قبل ولا يمكن تكراره`;
+      }
+      if (t && c.tax_number && c.tax_number.trim().toLowerCase() === t) {
+        return `السجل الضريبي مسجل لشركة "${c.name_ar}" ولا يمكن تكراره`;
+      }
+    }
+    return null;
+  }, [companies, newName, newTax]);
+
+  const similarNames = useMemo(() => {
+    const n = normalizeArabicText(newName);
+    if (n.length < 3 || exactDuplicate) return [];
+    return companies
+      .filter((c) => {
+        const cn = normalizeArabicText(c.name_ar);
+        return cn.includes(n) || n.includes(cn);
+      })
+      .slice(0, 4);
+  }, [companies, newName, exactDuplicate]);
   const [editName, setEditName] = useState("");
   const [editTax, setEditTax] = useState("");
   const [editPhone, setEditPhone] = useState("");
@@ -93,6 +122,8 @@ export default function CompaniesClient({
               name="name_ar"
               type="text"
               required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
               className="input-field"
               placeholder="مثال: الشركة المصرية للأدوية"
             />
@@ -105,6 +136,8 @@ export default function CompaniesClient({
               name="tax_number"
               type="text"
               dir="ltr"
+              value={newTax}
+              onChange={(e) => setNewTax(e.target.value)}
               className="input-field text-left"
               placeholder="123-456-789"
             />
@@ -122,8 +155,23 @@ export default function CompaniesClient({
             />
           </div>
         </div>
+        {exactDuplicate && (
+          <div className="alert-error mt-3" role="alert">
+            {exactDuplicate}
+          </div>
+        )}
+        {similarNames.length > 0 && (
+          <div className="alert-warning mt-3">
+            تنبيه: توجد شركات مسجلة بأسماء مشابهة:{" "}
+            {similarNames.map((s) => s.name_ar).join(" ، ")}
+          </div>
+        )}
         <div className="mt-4">
-          <button type="submit" disabled={isPending} className="btn-primary">
+          <button
+            type="submit"
+            disabled={isPending || Boolean(exactDuplicate)}
+            className="btn-primary"
+          >
             {isPending ? "جاري الإضافة..." : "إضافة الشركة"}
           </button>
         </div>

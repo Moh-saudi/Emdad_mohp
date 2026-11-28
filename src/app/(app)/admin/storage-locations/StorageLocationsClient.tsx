@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useMemo, useState, useTransition } from "react";
+import { normalizeArabicText } from "@/lib/format";
 import {
   addStorageLocationAction,
   toggleStorageLocationAction,
@@ -26,7 +27,15 @@ export default function StorageLocationsClient({
     { error: null }
   );
   const [search, setSearch] = useState("");
+  const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const exactDuplicate = useMemo(() => {
+    const n = normalizeArabicText(newName);
+    if (!n) return null;
+    const hit = locations.find((l) => normalizeArabicText(l.name_ar) === n);
+    return hit ? `مكان التخزين "${hit.name_ar}" مسجل من قبل ولا يمكن تكراره` : null;
+  }, [locations, newName]);
   const [editName, setEditName] = useState("");
   const [editType, setEditType] = useState<"main" | "branch">("main");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -82,6 +91,8 @@ export default function StorageLocationsClient({
               name="name_ar"
               type="text"
               required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
               className="input-field"
               placeholder="مثال: المخزن الرئيسي بالعباسية"
             />
@@ -96,8 +107,17 @@ export default function StorageLocationsClient({
             </select>
           </div>
         </div>
+        {exactDuplicate && (
+          <div className="alert-error" role="alert">
+            {exactDuplicate}
+          </div>
+        )}
         <div>
-          <button type="submit" disabled={isPending} className="btn-primary">
+          <button
+            type="submit"
+            disabled={isPending || Boolean(exactDuplicate)}
+            className="btn-primary"
+          >
             {isPending ? "جاري الإضافة..." : "إضافة مكان التخزين"}
           </button>
         </div>

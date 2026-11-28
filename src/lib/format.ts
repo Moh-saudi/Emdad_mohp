@@ -212,9 +212,12 @@ export function normalizeArabicText(value: string): string {
   return value
     .trim()
     .toLowerCase()
+    .replace(/\u0640/g, "")
     .replace(/\s+/g, " ")
     .replace(/[أإآ]/g, "ا")
     .replace(/ة/g, "ه")
     .replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ئ/g, "ي")
     .replace(/[\u064B-\u065F]/g, "");
 }
