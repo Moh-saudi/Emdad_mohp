@@ -30,6 +30,7 @@ export const ROLE_ROUTES: Record<UserRole, string[]> = {
     "/payments",
     "/admin/technical-bodies",
     "/admin/categories",
+    "/admin/companies",
   ],
   department_manager: ["/", "/sor", "/pdn", "/payments"],
   finance_entry: ["/", "/sor"],
@@ -102,7 +103,8 @@ export function canAccess(
   if (
     customPermissions?.includes("MANAGE_REFERENCE") &&
     (path.startsWith("/admin/technical-bodies") ||
-      path.startsWith("/admin/categories"))
+      path.startsWith("/admin/categories") ||
+      path.startsWith("/admin/companies"))
   ) {
     return true;
   }

@@ -63,6 +63,31 @@ export interface Database {
         };
         Relationships: [];
       };
+      companies: {
+        Row: {
+          id: string;
+          name_ar: string;
+          tax_number: string | null;
+          phone: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name_ar: string;
+          tax_number?: string | null;
+          phone?: string | null;
+          is_active?: boolean;
+        };
+        Update: {
+          name_ar?: string;
+          tax_number?: string | null;
+          phone?: string | null;
+          is_active?: boolean;
+        };
+        Relationships: [];
+      };
       categories: {
         Row: {
           id: string;
@@ -298,6 +323,7 @@ export interface Database {
           pdn_number: string;
           pdn_date: string;
           supplier_name: string;
+          company_id?: string | null;
           sor_id: string;
           category_id: string;
           amount: number;
@@ -318,6 +344,7 @@ export interface Database {
           pdn_number: string;
           pdn_date: string;
           supplier_name: string;
+          company_id?: string | null;
           sor_id: string;
           category_id: string;
           amount: number;
@@ -330,6 +357,7 @@ export interface Database {
           pdn_number?: string;
           pdn_date?: string;
           supplier_name?: string;
+          company_id?: string | null;
           sor_id?: string;
           category_id?: string;
           amount?: number;

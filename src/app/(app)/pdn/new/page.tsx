@@ -13,24 +13,33 @@ export default async function NewPdnPage({
   const { sor_id } = await searchParams;
   const supabase = await createClient();
 
-  const [{ data: sors }, { data: technicalBodies }, { data: categories }] =
-    await Promise.all([
-      supabase
-        .from("sor_summary")
-        .select(
-          "id, sor_number, technical_body_id, remaining_amount, category_id"
-        )
-        .gt("remaining_amount", 0)
-        .order("sor_number"),
-      supabase
-        .from("technical_bodies")
-        .select("id, parent_id")
-        .order("name_ar"),
-      supabase
-        .from("categories")
-        .select("id, parent_id, code, name_ar, is_active")
-        .order("name_ar"),
-    ]);
+  const [
+    { data: sors },
+    { data: technicalBodies },
+    { data: categories },
+    { data: companies },
+  ] = await Promise.all([
+    supabase
+      .from("sor_summary")
+      .select(
+        "id, sor_number, technical_body_id, remaining_amount, category_id"
+      )
+      .gt("remaining_amount", 0)
+      .order("sor_number"),
+    supabase
+      .from("technical_bodies")
+      .select("id, parent_id")
+      .order("name_ar"),
+    supabase
+      .from("categories")
+      .select("id, parent_id, code, name_ar, is_active")
+      .order("name_ar"),
+    supabase
+      .from("companies")
+      .select("id, name_ar")
+      .eq("is_active", true)
+      .order("name_ar"),
+  ]);
 
   const allCats = categories || [];
   const scope = getExpandedUserScope(
@@ -67,6 +76,7 @@ export default async function NewPdnPage({
         action={createPdnAction}
         sors={scopedSors}
         categories={scopedCats}
+        companies={companies || []}
         defaultSorId={sor_id}
         submitLabel="حفظ إذن التسليم"
         cancelHref="/pdn"

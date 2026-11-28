@@ -15,15 +15,22 @@ export interface SorOption {
   category_id: string;
 }
 
+export interface CompanyOption {
+  id: string;
+  name_ar: string;
+}
+
 interface PdnFormProps {
   action: (prevState: PdnFormState, formData: FormData) => Promise<PdnFormState>;
   sors: SorOption[];
   categories: CategoryNode[];
+  companies: CompanyOption[];
   initialData?: {
     id: string;
     pdn_number: string;
     pdn_date: string;
     supplier_name: string;
+    company_id?: string | null;
     sor_id: string;
     category_id: string;
     amount: number;
@@ -38,6 +45,7 @@ export default function PdnForm({
   action,
   sors,
   categories,
+  companies,
   initialData,
   defaultSorId,
   submitLabel,
@@ -48,12 +56,33 @@ export default function PdnForm({
   });
 
   const [sorSearch, setSorSearch] = useState("");
+  const [companySearch, setCompanySearch] = useState("");
+  const [selectedCompanyId, setSelectedCompanyId] = useState(() => {
+    if (initialData?.company_id) return initialData.company_id;
+    if (initialData?.supplier_name) {
+      const matched = companies.find(
+        (c) =>
+          c.name_ar.trim().toLowerCase() ===
+          initialData.supplier_name.trim().toLowerCase()
+      );
+      if (matched) return matched.id;
+    }
+    return "";
+  });
   const [selectedSorId, setSelectedSorId] = useState(
     initialData?.sor_id || defaultSorId || ""
   );
   const [amountInput, setAmountInput] = useState(
     initialData?.amount !== undefined ? String(initialData.amount) : ""
   );
+
+  const filteredCompanies = useMemo(() => {
+    const q = companySearch.trim().toLowerCase();
+    if (!q) return companies;
+    return companies.filter(
+      (c) => c.name_ar.toLowerCase().includes(q) || c.id === selectedCompanyId
+    );
+  }, [companies, companySearch, selectedCompanyId]);
 
   const filteredSors = useMemo(() => {
     const q = sorSearch.trim().toLowerCase();
@@ -127,15 +156,36 @@ export default function PdnForm({
 
         <div className="sm:col-span-2">
           <label className="mb-1.5 block text-sm font-semibold text-slate-700">
-            اسم المورد *
+            اسم الشركة / المورد *
           </label>
-          <input
-            name="supplier_name"
-            type="text"
-            required
-            defaultValue={initialData?.supplier_name || ""}
-            className="input-field"
-          />
+          <div className="space-y-2">
+            <input
+              type="text"
+              value={companySearch}
+              onChange={(e) => setCompanySearch(e.target.value)}
+              placeholder="ابحث باسم الشركة لتضييق القائمة..."
+              className="input-field"
+            />
+            <select
+              name="company_id"
+              required
+              value={selectedCompanyId}
+              onChange={(e) => setSelectedCompanyId(e.target.value)}
+              className="input-field"
+            >
+              <option value="">اختر الشركة المعتمدة...</option>
+              {filteredCompanies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name_ar}
+                </option>
+              ))}
+            </select>
+            {companies.length === 0 && (
+              <p className="text-xs text-amber-700">
+                لا توجد شركات مضافة بعد — يرجى إضافة الشركات من لوحة الإدارة (الشركات والموردون).
+              </p>
+            )}
+          </div>
         </div>
 
         <div className="sm:col-span-2 space-y-2">

@@ -109,6 +109,13 @@ const ADMIN_ITEMS: NavItem[] = [
     customPerm: "MANAGE_REFERENCE",
   },
   {
+    href: "/admin/companies",
+    label: "الشركات والموردون",
+    icon: Building2,
+    roles: ["admin", "supervisor"],
+    customPerm: "MANAGE_REFERENCE",
+  },
+  {
     href: "/admin/stages",
     label: "السنوات ومراحل الصرف",
     icon: CalendarRange,
@@ -133,6 +140,9 @@ export default function AppShell({ user, children }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pwdModalOpen, setPwdModalOpen] = useState(false);
@@ -142,6 +152,7 @@ export default function AppShell({ user, children }: AppShellProps) {
   const [pwdSuccess, setPwdSuccess] = useState<string | null>(null);
   const [isSavingPwd, setIsSavingPwd] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const searchWrapRef = useRef<HTMLFormElement>(null);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -149,6 +160,9 @@ export default function AppShell({ user, children }: AppShellProps) {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         searchInputRef.current?.focus();
+      }
+      if (e.key === "Escape") {
+        setSearchOpen(false);
       }
     };
     const onClickOutside = (e: MouseEvent) => {
@@ -158,6 +172,12 @@ export default function AppShell({ user, children }: AppShellProps) {
       ) {
         setProfileOpen(false);
       }
+      if (
+        searchWrapRef.current &&
+        !searchWrapRef.current.contains(e.target as Node)
+      ) {
+        setSearchOpen(false);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     document.addEventListener("mousedown", onClickOutside);
@@ -166,6 +186,29 @@ export default function AppShell({ user, children }: AppShellProps) {
       document.removeEventListener("mousedown", onClickOutside);
     };
   }, []);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setSearchResults([]);
+      setSearchOpen(false);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      setIsSearching(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+        if (res.ok) {
+          const data = await res.json();
+          setSearchResults(data.results || []);
+          setSearchOpen(true);
+        }
+      } finally {
+        setIsSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const isActiveLink = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -177,8 +220,13 @@ export default function AppShell({ user, children }: AppShellProps) {
     e.preventDefault();
     const q = searchQuery.trim();
     if (!q) return;
+    setSearchOpen(false);
+    if (searchResults.length > 0) {
+      router.push(searchResults[0].href);
+      return;
+    }
     if (q.toUpperCase().startsWith("PDN")) {
-      router.push(`/pdn?sor_number=${encodeURIComponent(q)}`);
+      router.push(`/pdn`);
     } else {
       router.push(`/sor?search=${encodeURIComponent(q)}`);
     }
@@ -219,6 +267,7 @@ export default function AppShell({ user, children }: AppShellProps) {
 
         {/* Center: Global Search */}
         <form
+          ref={searchWrapRef}
           onSubmit={handleGlobalSearch}
           className="relative hidden max-w-md flex-1 md:block"
         >
@@ -227,13 +276,98 @@ export default function AppShell({ user, children }: AppShellProps) {
             ref={searchInputRef}
             type="text"
             value={searchQuery}
+            onFocus={() => {
+              if (searchQuery.trim() && searchResults.length > 0) setSearchOpen(true);
+            }}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="بحث سريع برقم طلب الإمداد أو إذن التسليم..."
-            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pr-9 pl-14 text-xs text-slate-800 placeholder-slate-400 transition-colors focus:border-teal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100"
+            placeholder="بحث فوري برقم الطلب أو الإذن أو الشركة أو المدفوعة..."
+            className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pr-9 pl-16 text-xs text-slate-800 placeholder-slate-400 transition-colors focus:border-teal-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-100"
           />
-          <kbd className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
-            Ctrl K
-          </kbd>
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery("");
+                setSearchResults([]);
+                setSearchOpen(false);
+              }}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-700"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          ) : (
+            <kbd className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+              Ctrl K
+            </kbd>
+          )}
+
+          {searchOpen && (
+            <div className="absolute right-0 top-12 z-50 w-[460px] max-w-[90vw] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+              <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs">
+                <span className="font-bold text-slate-800">
+                  نتائج البحث الفوري ({searchResults.length})
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  {isSearching ? "جاري البحث..." : "اختر السجل أو اضغط Enter"}
+                </span>
+              </div>
+
+              <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+                {searchResults.length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500">
+                    لا توجد نتائج مطابقة لـ &quot;{searchQuery}&quot;
+                  </div>
+                ) : (
+                  searchResults.map((item) => (
+                    <div
+                      key={`${item.type}-${item.id}`}
+                      className="space-y-2 p-3.5 transition-colors hover:bg-slate-50"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-bold text-slate-900 text-xs">
+                            {item.typeLabel} {item.numberLabel}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${item.statusCls}`}
+                          >
+                            {item.statusLabel}
+                          </span>
+                        </div>
+                        <span className="text-[11px] text-slate-400">
+                          {item.dateLabel}
+                        </span>
+                      </div>
+
+                      <div className="text-xs text-slate-700">{item.primaryInfo}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {item.secondaryInfo}
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <Link
+                          href={item.href}
+                          onClick={() => setSearchOpen(false)}
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          عرض ملف السجل
+                        </Link>
+                        {item.editHref && (
+                          <Link
+                            href={item.editHref}
+                            onClick={() => setSearchOpen(false)}
+                            className="rounded-lg bg-[#0f4c81] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0b3a63]"
+                          >
+                            تعديل السجل
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
         </form>
 
         {/* Left: System Badge + Profile Dropdown */}

@@ -114,7 +114,8 @@ export async function middleware(request: NextRequest) {
     const isSupervisorOrCustomRef =
       (role === "supervisor" || customPerms.includes("MANAGE_REFERENCE")) &&
       (pathname.startsWith("/admin/technical-bodies") ||
-        pathname.startsWith("/admin/categories"));
+        pathname.startsWith("/admin/categories") ||
+        pathname.startsWith("/admin/companies"));
     const isCustomAudit =
       customPerms.includes("VIEW_AUDIT_LOG") &&
       pathname.startsWith("/admin/audit");

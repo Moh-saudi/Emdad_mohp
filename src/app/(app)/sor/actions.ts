@@ -54,6 +54,9 @@ export async function createSorAction(
     .single();
 
   if (error || !data) {
+    if (error?.code === "23505") {
+      return { error: "رقم طلب الإمداد مسجل من قبل ولا يمكن تكراره" };
+    }
     return { error: parseSupabaseError(error) };
   }
 
@@ -107,6 +110,9 @@ export async function updateSorAction(
     .eq("id", sorId);
 
   if (error) {
+    if (error.code === "23505") {
+      return { error: "رقم طلب الإمداد مسجل من قبل ولا يمكن تكراره" };
+    }
     return { error: parseSupabaseError(error) };
   }
 
@@ -133,6 +139,9 @@ export async function returnSorAction(
   });
 
   if (error) {
+    if (error.code === "23505") {
+      return { error: "رقم طلب الإمداد مسجل من قبل ولا يمكن تكراره" };
+    }
     return { error: parseSupabaseError(error) };
   }
 

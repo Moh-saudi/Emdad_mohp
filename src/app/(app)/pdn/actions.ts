@@ -23,7 +23,7 @@ export async function createPdnAction(
 
   const pdnNumber = String(formData.get("pdn_number") || "").trim();
   const pdnDate = String(formData.get("pdn_date") || "").trim();
-  const supplierName = String(formData.get("supplier_name") || "").trim();
+  const companyId = String(formData.get("company_id") || "").trim();
   const sorId = String(formData.get("sor_id") || "").trim();
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
@@ -32,7 +32,7 @@ export async function createPdnAction(
   if (
     !pdnNumber ||
     !pdnDate ||
-    !supplierName ||
+    !companyId ||
     !sorId ||
     !categoryId ||
     !supplyOrderDate
@@ -45,12 +45,23 @@ export async function createPdnAction(
   }
 
   const supabase = await createClient();
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id, name_ar")
+    .eq("id", companyId)
+    .single();
+
+  if (!company) {
+    return { error: "الشركة المختارة غير موجودة" };
+  }
+
   const { data, error } = await supabase
     .from("priced_delivery_notes")
     .insert({
       pdn_number: pdnNumber,
       pdn_date: pdnDate,
-      supplier_name: supplierName,
+      company_id: company.id,
+      supplier_name: company.name_ar,
       sor_id: sorId,
       category_id: categoryId,
       amount: Number(amount.toFixed(2)),
@@ -61,6 +72,9 @@ export async function createPdnAction(
     .single();
 
   if (error || !data) {
+    if (error?.code === "23505") {
+      return { error: "رقم إذن التسليم المسعّر مسجل من قبل ولا يمكن تكراره" };
+    }
     return { error: parseSupabaseError(error) };
   }
 
@@ -84,7 +98,7 @@ export async function updatePdnAction(
 
   const pdnNumber = String(formData.get("pdn_number") || "").trim();
   const pdnDate = String(formData.get("pdn_date") || "").trim();
-  const supplierName = String(formData.get("supplier_name") || "").trim();
+  const companyId = String(formData.get("company_id") || "").trim();
   const sorId = String(formData.get("sor_id") || "").trim();
   const categoryId = String(formData.get("category_id") || "").trim();
   const amount = parseFloat(String(formData.get("amount") || "0"));
@@ -93,7 +107,7 @@ export async function updatePdnAction(
   if (
     !pdnNumber ||
     !pdnDate ||
-    !supplierName ||
+    !companyId ||
     !sorId ||
     !categoryId ||
     !supplyOrderDate
@@ -106,12 +120,23 @@ export async function updatePdnAction(
   }
 
   const supabase = await createClient();
+  const { data: company } = await supabase
+    .from("companies")
+    .select("id, name_ar")
+    .eq("id", companyId)
+    .single();
+
+  if (!company) {
+    return { error: "الشركة المختارة غير موجودة" };
+  }
+
   const { error } = await supabase
     .from("priced_delivery_notes")
     .update({
       pdn_number: pdnNumber,
       pdn_date: pdnDate,
-      supplier_name: supplierName,
+      company_id: company.id,
+      supplier_name: company.name_ar,
       sor_id: sorId,
       category_id: categoryId,
       amount: Number(amount.toFixed(2)),
@@ -122,6 +147,9 @@ export async function updatePdnAction(
     .eq("id", pdnId);
 
   if (error) {
+    if (error.code === "23505") {
+      return { error: "رقم إذن التسليم المسعّر مسجل من قبل ولا يمكن تكراره" };
+    }
     return { error: parseSupabaseError(error) };
   }
 
