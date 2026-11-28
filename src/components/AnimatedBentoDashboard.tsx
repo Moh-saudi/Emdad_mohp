@@ -190,16 +190,6 @@ export default function AnimatedBentoDashboard({
     [donutSegments]
   );
 
-  const activeSegment = useMemo(
-    () => donutSegments.find((s) => s.id === activeDonutId) || null,
-    [donutSegments, activeDonutId]
-  );
-
-  // Build SVG Donut arcs
-  const radius = 56;
-  const circumference = 2 * Math.PI * radius;
-  let cumulativePct = 0;
-
   return (
     <div className="space-y-6">
       {/* Executive Greeting Hero */}
@@ -419,97 +409,108 @@ export default function AnimatedBentoDashboard({
           </div>
         </section>
 
-        {/* Interactive Donut Chart Card */}
+        {/* Financial Breakdown Card (Stacked Bar + Horizontal Stage Bars) */}
         <section
-          className="animate-fade-up flex flex-col justify-between rounded-3xl border border-slate-200/90 bg-white/95 p-6 shadow-sm"
+          className="animate-fade-up flex flex-col justify-between gap-4 rounded-3xl border border-slate-200/90 bg-white/95 p-6 shadow-sm"
           style={{ animationDelay: "120ms" }}
         >
-          <div>
-            <h2 className="text-base font-bold text-slate-900">{donutTitle}</h2>
-            <p className="mt-0.5 text-xs text-slate-500">{donutSubtitle}</p>
-          </div>
-
-          <div className="my-4 flex items-center justify-center">
-            <div className="relative h-40 w-40">
-              <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-                <circle
-                  cx="70"
-                  cy="70"
-                  r={radius}
-                  fill="none"
-                  stroke="#f1f5f9"
-                  strokeWidth="16"
-                />
-                {donutTotal > 0 &&
-                  donutSegments.map((seg) => {
-                    const segPct = seg.amount / donutTotal;
-                    const segLen = segPct * circumference;
-                    const offset = -cumulativePct * circumference;
-                    cumulativePct += segPct;
-                    const isFocused =
-                      activeDonutId === null || activeDonutId === seg.id;
-
-                    return (
-                      <circle
-                        key={seg.id}
-                        cx="70"
-                        cy="70"
-                        r={radius}
-                        fill="none"
-                        stroke={seg.color}
-                        strokeWidth={activeDonutId === seg.id ? 19 : 16}
-                        strokeDasharray={`${segLen} ${circumference}`}
-                        strokeDashoffset={offset}
-                        strokeLinecap="butt"
-                        opacity={isFocused ? 1 : 0.35}
-                        className="cursor-pointer transition-all duration-300"
-                        onMouseEnter={() => setActiveDonutId(seg.id)}
-                        onMouseLeave={() => setActiveDonutId(null)}
-                      />
-                    );
-                  })}
-              </svg>
-
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
-                <span className="text-[10px] font-semibold text-slate-500">
-                  {activeSegment ? activeSegment.label : donutCenterLabel}
-                </span>
-                <span className="mt-0.5 text-sm font-extrabold text-slate-900">
-                  {formatMoney(activeSegment ? activeSegment.amount : donutTotal)}
-                </span>
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">{donutTitle}</h2>
+              <p className="mt-0.5 text-xs text-slate-500">{donutSubtitle}</p>
+            </div>
+            <div className="rounded-xl bg-slate-50 px-3 py-1.5 text-left border border-slate-100">
+              <div className="text-[10px] font-semibold text-slate-500">
+                {donutCenterLabel}
+              </div>
+              <div className="text-sm font-extrabold text-[#0f4c81] tabular-nums">
+                {formatMoney(donutTotal)}
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
-            {donutSegments.map((seg) => (
-              <button
-                key={seg.id}
-                type="button"
-                onMouseEnter={() => setActiveDonutId(seg.id)}
-                onMouseLeave={() => setActiveDonutId(null)}
-                onClick={() =>
-                  setActiveDonutId((prev) => (prev === seg.id ? null : seg.id))
-                }
-                className={`flex cursor-pointer items-center justify-between rounded-xl border px-2.5 py-2 text-right transition ${
-                  activeDonutId === seg.id
-                    ? "border-slate-300 bg-slate-50"
-                    : "border-slate-100 hover:bg-slate-50"
-                }`}
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${seg.dotCls}`} />
-                  <span className="truncate font-medium text-slate-700">
-                    {seg.label}
-                  </span>
-                </div>
-                <span className="font-bold text-slate-900 mr-1">
-                  {donutTotal > 0
-                    ? `${Math.round((seg.amount / donutTotal) * 100)}%`
-                    : "0%"}
-                </span>
-              </button>
-            ))}
+          {/* Stacked Proportion Bar */}
+          <div className="space-y-1.5">
+            <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100 p-0.5 gap-0.5">
+              {donutTotal > 0 &&
+                donutSegments.map((seg) => {
+                  const pct = (seg.amount / donutTotal) * 100;
+                  if (seg.amount <= 0) return null;
+                  const isFocused =
+                    activeDonutId === null || activeDonutId === seg.id;
+
+                  return (
+                    <div
+                      key={seg.id}
+                      onMouseEnter={() => setActiveDonutId(seg.id)}
+                      onMouseLeave={() => setActiveDonutId(null)}
+                      style={{
+                        width: `${pct}%`,
+                        minWidth: "6px",
+                        backgroundColor: seg.color,
+                        opacity: isFocused ? 1 : 0.3,
+                      }}
+                      title={`${seg.label}: ${formatMoney(seg.amount)} (${pct.toFixed(1)}%)`}
+                      className="h-full cursor-pointer rounded-full transition-all duration-300"
+                    />
+                  );
+                })}
+            </div>
+          </div>
+
+          {/* Detailed Stage Rows */}
+          <div className="flex flex-col gap-2.5">
+            {donutSegments.map((seg) => {
+              const pct = donutTotal > 0 ? (seg.amount / donutTotal) * 100 : 0;
+              const isActive = activeDonutId === seg.id;
+              const isDimmed = activeDonutId !== null && !isActive;
+
+              return (
+                <button
+                  key={seg.id}
+                  type="button"
+                  onMouseEnter={() => setActiveDonutId(seg.id)}
+                  onMouseLeave={() => setActiveDonutId(null)}
+                  onClick={() =>
+                    setActiveDonutId((prev) => (prev === seg.id ? null : seg.id))
+                  }
+                  className={`group flex w-full cursor-pointer flex-col gap-1.5 rounded-2xl border px-3.5 py-2.5 text-right transition-all ${
+                    isActive
+                      ? "border-slate-300 bg-slate-50/90 shadow-xs"
+                      : "border-slate-100 bg-white hover:border-slate-200 hover:bg-slate-50/60"
+                  } ${isDimmed ? "opacity-60" : "opacity-100"}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 rounded-full ${seg.dotCls}`}
+                      />
+                      <span className="truncate text-xs font-semibold text-slate-700">
+                        {seg.label}
+                      </span>
+                    </div>
+                    <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 tabular-nums">
+                      {pct.toFixed(1)}%
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full transition-all duration-500"
+                        style={{
+                          width: `${seg.amount > 0 ? Math.max(pct, 2.5) : 0}%`,
+                          backgroundColor: seg.color,
+                        }}
+                      />
+                    </div>
+                    <span className="shrink-0 text-xs font-extrabold text-slate-900 tabular-nums">
+                      {formatMoney(seg.amount)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
       </div>
