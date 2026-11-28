@@ -288,12 +288,13 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
               <th>القيمة</th>
               <th>الحالة</th>
               <th>رقم المدفوعة</th>
+              <th>المسجِّل</th>
             </tr>
           </thead>
           <tbody>
             {(rows || []).length === 0 ? (
               <tr>
-                <td colSpan={11} className="text-center text-slate-500">
+                <td colSpan={12} className="text-center text-slate-500">
                   لا توجد أذون مطابقة
                 </td>
               </tr>
@@ -377,6 +378,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
                         "—"
                       )}
                     </td>
+                    <td>{profileMap.get(row.created_by) || "—"}</td>
                   </tr>
                 );
               })

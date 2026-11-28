@@ -30,7 +30,7 @@ export default async function PaymentDetailPage({
 
   if (!payment) notFound();
 
-  const [{ data: stage }, { data: pdns }, { data: sors }, { data: bodies }, { data: canceller }] =
+  const [{ data: stage }, { data: pdns }, { data: sors }, { data: bodies }, { data: profiles }] =
     await Promise.all([
       supabase
         .from("payment_stages")
@@ -47,17 +47,15 @@ export default async function PaymentDetailPage({
         .order("id", { ascending: true }),
       supabase.from("supply_order_requests").select("id, sor_number, technical_body_id"),
       supabase.from("technical_bodies").select("id, name_ar"),
-      payment.cancelled_by
-        ? supabase
-            .from("profiles")
-            .select("full_name")
-            .eq("id", payment.cancelled_by)
-            .single()
-        : Promise.resolve({ data: null }),
+      supabase.from("profiles").select("id, full_name"),
     ]);
 
   const sorMap = new Map((sors || []).map((s) => [s.id, s]));
   const bodyMap = new Map((bodies || []).map((b) => [b.id, b.name_ar]));
+  const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
+  const canceller = payment.cancelled_by
+    ? { full_name: profileMap.get(payment.cancelled_by) || null }
+    : null;
 
   const pdnList = pdns || [];
   const diff = Number(payment.requested_amount) - Number(payment.selected_amount);
@@ -150,31 +148,62 @@ export default async function PaymentDetailPage({
         </div>
       </div>
 
-      <div className="card grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="detail-cell">
-          <div className="detail-label">مرحلة الصرف</div>
-          <div className="detail-value">
-            {stage
-              ? `${(stage as any).fiscal_years?.label || ""} — المرحلة ${stage.stage_number}: ${stage.name_ar}`
-              : "—"}
+      <div className="card space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="detail-cell">
+            <div className="detail-label">مرحلة الصرف</div>
+            <div className="detail-value">
+              {stage
+                ? `${(stage as any).fiscal_years?.label || ""} — المرحلة ${stage.stage_number}: ${stage.name_ar}`
+                : "—"}
+            </div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">مصدر التمويل</div>
+            <div className="detail-value">
+              {payment.funding_source === "treasury" ? "الخزانة" : "التمويل الذاتي"}
+            </div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">أقدم / أحدث أمر توريد</div>
+            <div className="detail-value">
+              {formatDate(oldestDate)} — {formatDate(newestDate)}
+            </div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">رقم الخطاب الرسمي</div>
+            <div className="detail-value font-mono" dir="ltr">
+              {payment.letter_no || "—"}
+            </div>
           </div>
         </div>
-        <div className="detail-cell">
-          <div className="detail-label">مصدر التمويل</div>
-          <div className="detail-value">
-            {payment.funding_source === "treasury" ? "الخزانة" : "التمويل الذاتي"}
+
+        <div className="detail-audit-strip">
+          <div>
+            <span className="text-slate-500">مسجَّل بواسطة: </span>
+            <span className="font-semibold text-slate-800">
+              {profileMap.get(payment.created_by) || "—"}
+            </span>
+            <span className="mx-1.5 text-slate-300">|</span>
+            <span>{formatDateTime(payment.created_at)}</span>
           </div>
-        </div>
-        <div className="detail-cell">
-          <div className="detail-label">أقدم / أحدث أمر توريد</div>
-          <div className="detail-value">
-            {formatDate(oldestDate)} — {formatDate(newestDate)}
-          </div>
-        </div>
-        <div className="detail-cell">
-          <div className="detail-label">رقم الخطاب الرسمي</div>
-          <div className="detail-value font-mono" dir="ltr">
-            {payment.letter_no || "—"}
+          <div className="flex flex-wrap items-center gap-3">
+            {payment.forwarded_by && (
+              <span>
+                <span className="text-slate-500">ترحيل: </span>
+                <span className="font-semibold text-slate-800">
+                  {profileMap.get(payment.forwarded_by) || "—"}
+                </span>
+              </span>
+            )}
+            {payment.letter_issued_by && (
+              <span>
+                <span className="text-slate-500">إصدار الخطاب: </span>
+                <span className="font-semibold text-emerald-800">
+                  {profileMap.get(payment.letter_issued_by) || "—"}
+                </span>
+              </span>
+            )}
           </div>
         </div>
       </div>

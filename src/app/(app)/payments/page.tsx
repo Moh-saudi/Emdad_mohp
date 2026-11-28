@@ -35,12 +35,16 @@ export default async function PaymentsListPage({
 
   const supabase = await createClient();
 
-  const { data: stages } = await supabase
-    .from("payment_stages")
-    .select("id, stage_number, name_ar, fiscal_years(label)")
-    .order("stage_number");
+  const [{ data: stages }, { data: profiles }] = await Promise.all([
+    supabase
+      .from("payment_stages")
+      .select("id, stage_number, name_ar, fiscal_years(label)")
+      .order("stage_number"),
+    supabase.from("profiles").select("id, full_name"),
+  ]);
 
   const stageMap = new Map((stages || []).map((s) => [s.id, s]));
+  const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
 
   let query = supabase
     .from("payments")
@@ -150,13 +154,14 @@ export default async function PaymentsListPage({
               <th>المبلغ المحدد</th>
               <th>الحالة</th>
               <th>رقم الخطاب</th>
+              <th>المسجِّل</th>
               <th>تاريخ الإنشاء</th>
             </tr>
           </thead>
           <tbody>
             {(rows || []).length === 0 ? (
               <tr>
-                <td colSpan={8} className="text-center text-slate-500">
+                <td colSpan={9} className="text-center text-slate-500">
                   لا توجد مدفوعات مطابقة
                 </td>
               </tr>
@@ -227,6 +232,7 @@ export default async function PaymentsListPage({
                     <td dir="ltr" className="text-right font-mono text-xs">
                       {row.letter_no || "—"}
                     </td>
+                    <td>{profileMap.get(row.created_by) || "—"}</td>
                     <td>{formatDate(row.created_at)}</td>
                   </tr>
                 );
