@@ -34,6 +34,7 @@ interface PdnFormProps {
   categories: CategoryNode[];
   companies: CompanyOption[];
   storageLocations: StorageLocationOption[];
+  existingPdnNumbers?: string[];
   initialData?: {
     id: string;
     pdn_number: string;
@@ -58,6 +59,7 @@ export default function PdnForm({
   categories,
   companies,
   storageLocations,
+  existingPdnNumbers = [],
   initialData,
   defaultSorId,
   submitLabel,
@@ -71,6 +73,9 @@ export default function PdnForm({
 
   const [formKey, setFormKey] = useState(0);
   const [popupData, setPopupData] = useState<PdnFormState["createdSummary"]>(null);
+  const [localAddedPdns, setLocalAddedPdns] = useState<string[]>([]);
+
+  const [pdnNumber, setPdnNumber] = useState(initialData?.pdn_number || "");
 
   const [sorSearch, setSorSearch] = useState("");
   const [companySearch, setCompanySearch] = useState("");
@@ -102,7 +107,11 @@ export default function PdnForm({
   );
 
   const resetForNextPdn = () => {
+    if (popupData?.pdnNumber) {
+      setLocalAddedPdns((prev) => [...prev, popupData.pdnNumber]);
+    }
     setPopupData(null);
+    setPdnNumber("");
     setSorSearch("");
     setCompanySearch("");
     setStorageSearch("");
@@ -191,17 +200,37 @@ export default function PdnForm({
     validPositiveAmount &&
     parsedAmount > effectiveRemaining;
 
-  const dateValidationError = useMemo(() => {
+  const existingPdnSet = useMemo(() => {
+    const s = new Set<string>();
+    for (const n of existingPdnNumbers) s.add(n.trim().toLowerCase());
+    for (const n of localAddedPdns) s.add(n.trim().toLowerCase());
+    return s;
+  }, [existingPdnNumbers, localAddedPdns]);
+
+  const pdnNumberDuplicateError = useMemo(() => {
+    const q = pdnNumber.trim().toLowerCase();
+    if (!q) return null;
+    if (existingPdnSet.has(q)) {
+      return "رقم إذن التسليم هذا مسجل من قبل ولا يمكن تكراره";
+    }
+    return null;
+  }, [pdnNumber, existingPdnSet]);
+
+  const pdnDateError = useMemo(() => {
     if (selectedSor?.request_date && pdnDate && pdnDate > selectedSor.request_date) {
-      return `تاريخ إذن التسليم المسعّر يجب أن يكون قبل تاريخ طلب أمر الإمداد (${formatDate(
+      return `تاريخ الإذن يجب أن يكون قبل أو مساوياً لتاريخ طلب أمر الإمداد (${formatDate(
         selectedSor.request_date
       )})`;
     }
+    return null;
+  }, [selectedSor, pdnDate]);
+
+  const supplyOrderDateError = useMemo(() => {
     if (pdnDate && supplyOrderDate && supplyOrderDate < pdnDate) {
       return "تاريخ أمر التوريد يجب أن يكون بعد تاريخ إذن التسليم المسعّر";
     }
     return null;
-  }, [selectedSor, pdnDate, supplyOrderDate]);
+  }, [pdnDate, supplyOrderDate]);
 
   return (
     <>
@@ -259,10 +288,18 @@ export default function PdnForm({
               type="text"
               required
               dir="ltr"
-              defaultValue={initialData?.pdn_number || ""}
-              className="input-field text-left"
+              value={pdnNumber}
+              onChange={(e) => setPdnNumber(e.target.value)}
+              className={`input-field text-left ${
+                pdnNumberDuplicateError ? "border-red-500 focus:border-red-500" : ""
+              }`}
               placeholder="مثال: 2026-001"
             />
+            {pdnNumberDuplicateError && (
+              <p className="mt-1 text-xs font-bold text-red-700" role="alert">
+                {pdnNumberDuplicateError}
+              </p>
+            )}
           </div>
 
           {/* 2. تاريخ الإذن */}
@@ -277,8 +314,15 @@ export default function PdnForm({
               dir="ltr"
               value={pdnDate}
               onChange={(e) => setPdnDate(e.target.value)}
-              className="input-field text-left"
+              className={`input-field text-left ${
+                pdnDateError ? "border-red-500 focus:border-red-500" : ""
+              }`}
             />
+            {pdnDateError && (
+              <p className="mt-1 text-xs font-bold text-red-700" role="alert">
+                {pdnDateError}
+              </p>
+            )}
           </div>
 
           {/* 3. تاريخ أمر التوريد */}
@@ -293,8 +337,15 @@ export default function PdnForm({
               dir="ltr"
               value={supplyOrderDate}
               onChange={(e) => setSupplyOrderDate(e.target.value)}
-              className="input-field text-left"
+              className={`input-field text-left ${
+                supplyOrderDateError ? "border-red-500 focus:border-red-500" : ""
+              }`}
             />
+            {supplyOrderDateError && (
+              <p className="mt-1 text-xs font-bold text-red-700" role="alert">
+                {supplyOrderDateError}
+              </p>
+            )}
           </div>
 
           {/* 4. المخزن */}
@@ -469,16 +520,16 @@ export default function PdnForm({
           )}
         </div>
 
-        {dateValidationError && (
-          <div className="alert-error" role="alert">
-            {dateValidationError}
-          </div>
-        )}
-
         <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
           <button
             type="submit"
-            disabled={isPending || exceedsRemaining || Boolean(dateValidationError)}
+            disabled={
+              isPending ||
+              exceedsRemaining ||
+              Boolean(pdnNumberDuplicateError) ||
+              Boolean(pdnDateError) ||
+              Boolean(supplyOrderDateError)
+            }
             className="btn-primary"
           >
             {isPending ? "جاري الحفظ..." : submitLabel}

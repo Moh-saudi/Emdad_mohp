@@ -14,7 +14,7 @@ export default async function EditSorPage({
   const { id } = await params;
   const supabase = await createClient();
 
-  const [{ data: sor }, { data: technicalBodies }, { data: categories }] =
+  const [{ data: sor }, { data: technicalBodies }, { data: categories }, { data: existingSors }] =
     await Promise.all([
       supabase.from("supply_order_requests").select("*").eq("id", id).single(),
       supabase
@@ -25,6 +25,7 @@ export default async function EditSorPage({
         .from("categories")
         .select("id, parent_id, code, name_ar, is_active")
         .order("name_ar"),
+      supabase.from("supply_order_requests").select("id, sor_number"),
     ]);
 
   if (!sor) notFound();
@@ -49,6 +50,9 @@ export default async function EditSorPage({
         action={boundAction}
         technicalBodies={technicalBodies || []}
         categories={categories || []}
+        existingSorNumbers={(existingSors || [])
+          .filter((s) => s.id !== id)
+          .map((s) => s.sor_number)}
         initialData={sor}
         submitLabel="حفظ التعديلات"
         cancelHref={`/sor/${id}`}

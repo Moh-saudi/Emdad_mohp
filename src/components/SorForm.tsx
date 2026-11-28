@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useMemo, useState } from "react";
 import Link from "next/link";
 import CascadingCategorySelect, {
   type CategoryNode,
@@ -14,6 +14,7 @@ interface SorFormProps {
   action: (prevState: SorFormState, formData: FormData) => Promise<SorFormState>;
   technicalBodies: TechnicalBodyNode[];
   categories: CategoryNode[];
+  existingSorNumbers?: string[];
   initialData?: {
     id: string;
     sor_number: string;
@@ -33,6 +34,7 @@ export default function SorForm({
   action,
   technicalBodies,
   categories,
+  existingSorNumbers = [],
   initialData,
   submitLabel,
   cancelHref,
@@ -40,6 +42,20 @@ export default function SorForm({
   const [state, formAction, isPending] = useActionState(action, {
     error: null,
   });
+  const [sorNumber, setSorNumber] = useState(initialData?.sor_number || "");
+
+  const existingSorSet = useMemo(
+    () => new Set(existingSorNumbers.map((s) => s.trim().toLowerCase())),
+    [existingSorNumbers]
+  );
+
+  const sorNumberDuplicateError = useMemo(() => {
+    const q = sorNumber.trim().toLowerCase();
+    if (!q) return null;
+    return existingSorSet.has(q)
+      ? "رقم طلب الإمداد هذا مسجل من قبل ولا يمكن تكراره"
+      : null;
+  }, [sorNumber, existingSorSet]);
 
   return (
     <form action={formAction} className="card space-y-6">
@@ -59,10 +75,18 @@ export default function SorForm({
             type="text"
             required
             dir="ltr"
-            defaultValue={initialData?.sor_number || ""}
-            className="input-field text-left"
+            value={sorNumber}
+            onChange={(e) => setSorNumber(e.target.value)}
+            className={`input-field text-left ${
+              sorNumberDuplicateError ? "border-red-500 focus:border-red-500" : ""
+            }`}
             placeholder="مثال: 2026-001"
           />
+          {sorNumberDuplicateError && (
+            <p className="mt-1 text-xs font-bold text-red-700" role="alert">
+              {sorNumberDuplicateError}
+            </p>
+          )}
         </div>
 
         <div className="sm:col-span-2">
@@ -190,7 +214,11 @@ export default function SorForm({
       </div>
 
       <div className="flex items-center gap-3 border-t border-slate-100 pt-4">
-        <button type="submit" disabled={isPending} className="btn-primary">
+        <button
+          type="submit"
+          disabled={isPending || Boolean(sorNumberDuplicateError)}
+          className="btn-primary"
+        >
           {isPending ? "جاري الحفظ..." : submitLabel}
         </button>
         <Link href={cancelHref} className="btn-secondary">

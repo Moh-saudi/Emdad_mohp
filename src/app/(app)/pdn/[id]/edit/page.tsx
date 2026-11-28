@@ -20,6 +20,7 @@ export default async function EditPdnPage({
     { data: categories },
     { data: companies },
     { data: storageLocations },
+    { data: existingPdns },
   ] = await Promise.all([
     supabase.from("priced_delivery_notes").select("*").eq("id", id).single(),
     supabase
@@ -38,6 +39,7 @@ export default async function EditPdnPage({
       .from("storage_locations")
       .select("id, name_ar, location_type, is_active")
       .order("name_ar"),
+    supabase.from("priced_delivery_notes").select("id, pdn_number"),
   ]);
 
   if (!pdn) notFound();
@@ -71,6 +73,9 @@ export default async function EditPdnPage({
         storageLocations={(storageLocations || []).filter(
           (s) => s.is_active || s.id === pdn.storage_location_id
         )}
+        existingPdnNumbers={(existingPdns || [])
+          .filter((p) => p.id !== id)
+          .map((p) => p.pdn_number)}
         initialData={pdn}
         submitLabel="حفظ التعديلات"
         cancelHref={`/pdn/${id}`}

@@ -9,16 +9,18 @@ export default async function NewSorPage() {
   const user = await requirePagePermission("CREATE_SOR");
   const supabase = await createClient();
 
-  const [{ data: technicalBodies }, { data: categories }] = await Promise.all([
-    supabase
-      .from("technical_bodies")
-      .select("id, parent_id, body_level, name_ar, is_active")
-      .order("name_ar"),
-    supabase
-      .from("categories")
-      .select("id, parent_id, code, name_ar, is_active")
-      .order("name_ar"),
-  ]);
+  const [{ data: technicalBodies }, { data: categories }, { data: existingSors }] =
+    await Promise.all([
+      supabase
+        .from("technical_bodies")
+        .select("id, parent_id, body_level, name_ar, is_active")
+        .order("name_ar"),
+      supabase
+        .from("categories")
+        .select("id, parent_id, code, name_ar, is_active")
+        .order("name_ar"),
+      supabase.from("supply_order_requests").select("sor_number"),
+    ]);
 
   const allBodies = technicalBodies || [];
   const allCats = categories || [];
@@ -52,6 +54,7 @@ export default async function NewSorPage() {
         action={createSorAction}
         technicalBodies={scopedBodies}
         categories={scopedCats}
+        existingSorNumbers={(existingSors || []).map((s) => s.sor_number)}
         submitLabel="حفظ طلب أمر الإمداد"
         cancelHref="/sor"
       />
