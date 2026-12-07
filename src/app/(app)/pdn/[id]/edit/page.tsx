@@ -16,18 +16,20 @@ export default async function EditPdnPage({
 
   const [
     { data: pdn },
-    { data: sors },
+    { data: initialSors },
     { data: categories },
     { data: companies },
     { data: storageLocations },
-    { data: existingPdns },
     { data: technicalBodies },
   ] = await Promise.all([
     supabase.from("priced_delivery_notes").select("*").eq("id", id).single(),
     supabase
       .from("sor_summary")
-      .select("id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date")
-      .order("sor_number"),
+      .select(
+        "id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date, payment_type, contract_description"
+      )
+      .order("sor_number")
+      .limit(25),
     supabase
       .from("categories")
       .select("id, parent_id, code, name_ar, is_active")
@@ -40,13 +42,24 @@ export default async function EditPdnPage({
       .from("storage_locations")
       .select("id, name_ar, location_type, is_active")
       .order("name_ar"),
-    supabase.from("priced_delivery_notes").select("id, pdn_number"),
     supabase.from("technical_bodies").select("id, name_ar"),
   ]);
 
   if (!pdn) notFound();
   if (pdn.status !== "unpaid") {
     redirect(`/pdn/${id}`);
+  }
+
+  const sors = [...(initialSors || [])];
+  if (pdn.sor_id && !sors.some((s) => s.id === pdn.sor_id)) {
+    const { data: currentSor } = await supabase
+      .from("sor_summary")
+      .select(
+        "id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date, payment_type, contract_description"
+      )
+      .eq("id", pdn.sor_id)
+      .maybeSingle();
+    if (currentSor) sors.unshift(currentSor);
   }
 
   const bodyMap = new Map((technicalBodies || []).map((b) => [b.id, b.name_ar]));
@@ -81,10 +94,8 @@ export default async function EditPdnPage({
         storageLocations={(storageLocations || []).filter(
           (s) => s.is_active || s.id === pdn.storage_location_id
         )}
-        existingPdnNumbers={(existingPdns || [])
-          .filter((p) => p.id !== id)
-          .map((p) => p.pdn_number)}
         initialData={pdn}
+        includeZeroSors
         submitLabel="حفظ التعديلات"
         cancelHref={`/pdn/${id}`}
       />

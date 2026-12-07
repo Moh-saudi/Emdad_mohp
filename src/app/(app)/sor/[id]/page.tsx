@@ -51,6 +51,8 @@ export default async function SorDetailPage({
   const canReturnSor = user.role === "admin" && (pdns || []).length === 0;
   const boundReturnSor = returnSorAction.bind(null, id);
 
+  const isContract = sor.payment_type === "advance";
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -63,9 +65,20 @@ export default async function SorDetailPage({
               </Link>{" "}
               / {sor.sor_number}
             </div>
-            <h1 className="mt-1 text-2xl font-bold text-slate-900">
-              طلب أمر إمداد رقم {sor.sor_number}
-            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold text-slate-900">
+                طلب أمر إمداد رقم {sor.sor_number}
+              </h1>
+              {isContract ? (
+                <span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold text-violet-900 border border-violet-300">
+                  عقد • سداد مقدم
+                </span>
+              ) : (
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                  سداد بعد التوريد
+                </span>
+              )}
+            </div>
           </div>
         </div>
 
@@ -130,7 +143,11 @@ export default async function SorDetailPage({
       </div>
 
       {/* Header details */}
-      <div className="card space-y-4">
+      <div
+        className={`card space-y-4 ${
+          isContract ? "border-violet-300 bg-violet-50/40" : ""
+        }`}
+      >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="detail-cell">
             <div className="detail-label">الجهة الفنية</div>
@@ -154,6 +171,30 @@ export default async function SorDetailPage({
               {sor.funding_source === "self_funding" ? "التمويل الذاتي" : "الخزانة"}
             </div>
           </div>
+          <div className="detail-cell">
+            <div className="detail-label">طبيعة السداد</div>
+            <div className="detail-value">
+              {isContract ? (
+                <span className="font-bold text-violet-800">سداد مقدم (عقد)</span>
+              ) : (
+                "سداد بعد التوريد"
+              )}
+            </div>
+          </div>
+          {sor.contract_description && (
+            <div className="detail-cell">
+              <div className="detail-label">رقم / وصف العقد</div>
+              <div className="detail-value font-bold text-violet-900">
+                {sor.contract_description}
+              </div>
+            </div>
+          )}
+          {sor.approval_authority && (
+            <div className="detail-cell">
+              <div className="detail-label">جهة التصديق</div>
+              <div className="detail-value">{sor.approval_authority}</div>
+            </div>
+          )}
           {sor.notes && (
             <div className="detail-cell sm:col-span-2 lg:col-span-4">
               <div className="detail-label">ملاحظات</div>

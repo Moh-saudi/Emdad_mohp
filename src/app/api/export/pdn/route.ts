@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getCurrentUser } from "@/lib/auth-server";
 
 const STATUS_AR: Record<string, string> = {
@@ -18,14 +19,19 @@ export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const supabase = await createClient();
 
-  const [{ data: bodies }, { data: cats }, { data: sors }, { data: payments }] =
+  const [{ data: bodies }, { data: cats }, sors, payments] =
     await Promise.all([
       supabase.from("technical_bodies").select("id, name_ar"),
       supabase.from("categories").select("id, name_ar"),
-      supabase
-        .from("supply_order_requests")
-        .select("id, sor_number, technical_body_id"),
-      supabase.from("payments").select("id, payment_number"),
+      fetchAllRows((from, to) =>
+        supabase
+          .from("supply_order_requests")
+          .select("id, sor_number, technical_body_id")
+          .range(from, to)
+      ),
+      fetchAllRows((from, to) =>
+        supabase.from("payments").select("id, payment_number").range(from, to)
+      ),
     ]);
 
   const bodyMap = new Map((bodies || []).map((b) => [b.id, b.name_ar]));
@@ -55,24 +61,26 @@ export async function GET(request: NextRequest) {
       .map((s) => s.id);
   }
 
-  let query = supabase
-    .from("priced_delivery_notes")
-    .select("*")
-    .order("supply_order_date", { ascending: true });
+  const rows = await fetchAllRows((from, to) => {
+    let query = supabase
+      .from("priced_delivery_notes")
+      .select("*")
+      .order("supply_order_date", { ascending: true });
 
-  if (status) query = query.eq("status", status as any);
-  if (supplier) query = query.ilike("supplier_name", `%${supplier.trim()}%`);
-  if (fromDate) query = query.gte("supply_order_date", fromDate);
-  if (toDate) query = query.lte("supply_order_date", toDate);
-  if (matchingSorIds !== null) {
-    if (matchingSorIds.length === 0) {
-      query = query.eq("id", "00000000-0000-0000-0000-000000000000");
-    } else {
-      query = query.in("sor_id", matchingSorIds);
+    if (status) query = query.eq("status", status as any);
+    if (supplier) query = query.ilike("supplier_name", `%${supplier.trim()}%`);
+    if (fromDate) query = query.gte("supply_order_date", fromDate);
+    if (toDate) query = query.lte("supply_order_date", toDate);
+    if (matchingSorIds !== null) {
+      if (matchingSorIds.length === 0) {
+        query = query.eq("id", "00000000-0000-0000-0000-000000000000");
+      } else {
+        query = query.in("sor_id", matchingSorIds);
+      }
     }
-  }
 
-  const { data: rows } = await query;
+    return query.range(from, to);
+  });
 
   const sheetData = (rows || []).map((r) => {
     const sor = sorMap.get(r.sor_id);

@@ -29,16 +29,23 @@ export async function createSorAction(
     String(formData.get("funding_source") || "treasury").trim() === "self_funding"
       ? "self_funding"
       : "treasury";
-  const requestDate = String(formData.get("request_date") || "").trim();
+  const contractDescription =
+    String(formData.get("contract_description") || "").trim() || null;
+  const rawPaymentType = String(formData.get("payment_type") || "").trim();
+  const paymentType: "advance" | "after_supply" =
+    rawPaymentType === "advance" || (rawPaymentType !== "after_supply" && Boolean(contractDescription))
+      ? "advance"
+      : "after_supply";
+  const requestDate = String(formData.get("request_date") || "").trim() || null;
   const approvedByName = String(formData.get("approved_by_name") || "").trim();
   const notes = String(formData.get("notes") || "").trim() || null;
 
-  if (!sorNumber || !technicalBodyId || !categoryId || !requestDate || !approvedByName) {
+  if (!sorNumber || !technicalBodyId || !categoryId || !approvedByName) {
     return { error: "يرجى استكمال جميع الحقول المطلوبة" };
   }
 
-  if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
-    return { error: "المبلغ الإجمالي يجب أن يكون أكبر من صفر" };
+  if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+    return { error: "المبلغ الإجمالي يجب أن يكون صفراً أو أكبر" };
   }
 
   const supabase = await createClient();
@@ -50,6 +57,8 @@ export async function createSorAction(
       category_id: categoryId,
       total_amount: Number(totalAmount.toFixed(2)),
       funding_source: fundingSource,
+      payment_type: paymentType,
+      contract_description: contractDescription,
       request_date: requestDate,
       approved_by_name: approvedByName,
       notes,
@@ -90,12 +99,19 @@ export async function updateSorAction(
     String(formData.get("funding_source") || "treasury").trim() === "self_funding"
       ? "self_funding"
       : "treasury";
-  const requestDate = String(formData.get("request_date") || "").trim();
+  const contractDescription =
+    String(formData.get("contract_description") || "").trim() || null;
+  const rawPaymentType = String(formData.get("payment_type") || "").trim();
+  const paymentType: "advance" | "after_supply" =
+    rawPaymentType === "advance" || (rawPaymentType !== "after_supply" && Boolean(contractDescription))
+      ? "advance"
+      : "after_supply";
+  const requestDate = String(formData.get("request_date") || "").trim() || null;
   const approvedByName = String(formData.get("approved_by_name") || "").trim();
   const notes = String(formData.get("notes") || "").trim() || null;
   const editReason = String(formData.get("edit_reason") || "").trim();
 
-  if (!sorNumber || !technicalBodyId || !categoryId || !requestDate || !approvedByName) {
+  if (!sorNumber || !technicalBodyId || !categoryId || !approvedByName) {
     return { error: "يرجى استكمال جميع الحقول المطلوبة" };
   }
 
@@ -103,8 +119,8 @@ export async function updateSorAction(
     return { error: "يرجى إدخال سبب التعديل (3 أحرف على الأقل)" };
   }
 
-  if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
-    return { error: "المبلغ الإجمالي يجب أن يكون أكبر من صفر" };
+  if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+    return { error: "المبلغ الإجمالي يجب أن يكون صفراً أو أكبر" };
   }
 
   const supabase = await createClient();
@@ -116,6 +132,8 @@ export async function updateSorAction(
       category_id: categoryId,
       total_amount: Number(totalAmount.toFixed(2)),
       funding_source: fundingSource,
+      payment_type: paymentType,
+      contract_description: contractDescription,
       request_date: requestDate,
       approved_by_name: approvedByName,
       notes,

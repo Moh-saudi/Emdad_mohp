@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { Download, ShieldAlert } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";

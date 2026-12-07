@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getCurrentUser } from "@/lib/auth-server";
 
 export async function GET(request: NextRequest) {
@@ -23,33 +24,46 @@ export async function GET(request: NextRequest) {
   const catMap = new Map((categories || []).map((c) => [c.id, c.name_ar]));
   const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
 
-  let query = supabase
-    .from("sor_summary")
-    .select("*")
-    .order("request_date", { ascending: false });
-
   const search = sp.get("search");
   const tbId = sp.get("technical_body_id");
   const catId = sp.get("category_id");
   const fromDate = sp.get("from_date");
   const toDate = sp.get("to_date");
   const status = sp.get("status");
+  const paymentType = sp.get("payment_type");
 
-  if (search) query = query.ilike("sor_number", `%${search.trim()}%`);
-  if (tbId) query = query.eq("technical_body_id", tbId);
-  if (catId) query = query.eq("category_id", catId);
-  if (fromDate) query = query.gte("request_date", fromDate);
-  if (toDate) query = query.lte("request_date", toDate);
-  if (status === "complete") query = query.gte("coverage_pct", 100);
-  else if (status === "open") query = query.lt("coverage_pct", 100);
+  const rows = await fetchAllRows((from, to) => {
+    let query = supabase
+      .from("sor_summary")
+      .select("*")
+      .order("request_date", { ascending: false, nullsFirst: false })
+      .order("created_at", { ascending: false });
 
-  const { data: rows } = await query;
+    if (search) {
+      const q = search.trim();
+      query = query.or(`sor_number.ilike.%${q}%,contract_description.ilike.%${q}%`);
+    }
+    if (tbId) query = query.eq("technical_body_id", tbId);
+    if (catId) query = query.eq("category_id", catId);
+    if (fromDate) query = query.gte("request_date", fromDate);
+    if (toDate) query = query.lte("request_date", toDate);
+    if (status === "complete") query = query.gte("coverage_pct", 100);
+    else if (status === "open") query = query.lt("coverage_pct", 100);
+    if (paymentType === "advance" || paymentType === "after_supply") {
+      query = query.eq("payment_type", paymentType);
+    }
+
+    return query.range(from, to);
+  });
 
   const sheetData = (rows || []).map((r) => ({
     "رقم الطلب": r.sor_number,
     "الجهة الفنية": bodyMap.get(r.technical_body_id) || "",
     "الفئة": catMap.get(r.category_id) || "",
-    "تاريخ الطلب": r.request_date,
+    "طبيعة السداد": r.payment_type === "advance" ? "سداد مقدم (عقد)" : "سداد بعد التوريد",
+    "رقم / وصف العقد": r.contract_description || "",
+    "جهة التصديق": r.approval_authority || "",
+    "تاريخ الطلب": r.request_date || "",
     "الإجمالي": Number(r.total_amount),
     "المسدَّد": Number(r.covered_amount),
     "المتبقي": Number(r.remaining_amount),

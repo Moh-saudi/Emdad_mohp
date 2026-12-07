@@ -72,7 +72,7 @@ export async function createPdnAction(
   if (!sorRow) {
     return { error: "طلب أمر الإمداد المختار غير موجود" };
   }
-  if (supplyOrderDate && supplyOrderDate <= sorRow.request_date) {
+  if (sorRow.request_date && supplyOrderDate && supplyOrderDate <= sorRow.request_date) {
     return {
       error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };
@@ -82,7 +82,7 @@ export async function createPdnAction(
       error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ أمر التوريد ولا يصح أن يكون في نفس اليوم",
     };
   }
-  if (!supplyOrderDate && pdnDate <= sorRow.request_date) {
+  if (sorRow.request_date && !supplyOrderDate && pdnDate <= sorRow.request_date) {
     return {
       error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };
@@ -208,7 +208,7 @@ export async function updatePdnAction(
   if (!sorRow) {
     return { error: "طلب أمر الإمداد المختار غير موجود" };
   }
-  if (supplyOrderDate && supplyOrderDate <= sorRow.request_date) {
+  if (sorRow.request_date && supplyOrderDate && supplyOrderDate <= sorRow.request_date) {
     return {
       error: "تاريخ أمر التوريد يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };
@@ -218,7 +218,7 @@ export async function updatePdnAction(
       error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ أمر التوريد ولا يصح أن يكون في نفس اليوم",
     };
   }
-  if (!supplyOrderDate && pdnDate <= sorRow.request_date) {
+  if (sorRow.request_date && !supplyOrderDate && pdnDate <= sorRow.request_date) {
     return {
       error: "تاريخ إذن التسليم يجب أن يكون بعد تاريخ طلب الإمداد ولا يصح أن يكون في نفس اليوم",
     };

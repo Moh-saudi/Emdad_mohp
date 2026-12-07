@@ -15,20 +15,30 @@ export default async function NewPdnPage({
   const supabase = await createClient();
 
   const [
-    { data: sors },
+    { data: initialSors },
+    { data: requestedSor },
     { data: technicalBodies },
     { data: categories },
     { data: companies },
     { data: storageLocations },
-    { data: existingPdns },
   ] = await Promise.all([
     supabase
       .from("sor_summary")
       .select(
-        "id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date"
+        "id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date, payment_type, contract_description"
       )
       .gt("remaining_amount", 0)
-      .order("sor_number"),
+      .order("sor_number")
+      .limit(25),
+    sor_id
+      ? supabase
+          .from("sor_summary")
+          .select(
+            "id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date, payment_type, contract_description"
+          )
+          .eq("id", sor_id)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
     supabase
       .from("technical_bodies")
       .select("id, parent_id, name_ar")
@@ -47,8 +57,12 @@ export default async function NewPdnPage({
       .select("id, name_ar, location_type")
       .eq("is_active", true)
       .order("name_ar"),
-    supabase.from("priced_delivery_notes").select("pdn_number"),
   ]);
+
+  const sors = [...(initialSors || [])];
+  if (requestedSor && !sors.some((s) => s.id === requestedSor.id)) {
+    sors.unshift(requestedSor);
+  }
 
   const allCats = categories || [];
   const scope = getExpandedUserScope(
@@ -96,7 +110,6 @@ export default async function NewPdnPage({
         categories={scopedCats}
         companies={companies || []}
         storageLocations={storageLocations || []}
-        existingPdnNumbers={(existingPdns || []).map((p) => p.pdn_number)}
         defaultSorId={sor_id}
         submitLabel="حفظ إذن التسليم"
         cancelHref="/pdn"

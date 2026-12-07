@@ -16,7 +16,9 @@ export interface SorOption {
   remaining_amount: number;
   category_id: string;
   funding_source?: "treasury" | "self_funding";
-  request_date?: string;
+  request_date?: string | null;
+  payment_type?: "advance" | "after_supply";
+  contract_description?: string | null;
 }
 
 export interface CompanyOption {
@@ -51,6 +53,7 @@ interface PdnFormProps {
     storage_location_id?: string | null;
   };
   defaultSorId?: string;
+  includeZeroSors?: boolean;
   submitLabel: string;
   cancelHref: string;
 }
@@ -64,6 +67,7 @@ export default function PdnForm({
   existingPdnNumbers = [],
   initialData,
   defaultSorId,
+  includeZeroSors = false,
   submitLabel,
   cancelHref,
 }: PdnFormProps) {
@@ -80,6 +84,9 @@ export default function PdnForm({
   const [pdnNumber, setPdnNumber] = useState(initialData?.pdn_number || "");
 
   const [sorSearch, setSorSearch] = useState("");
+  const [remoteSors, setRemoteSors] = useState<SorOption[]>(sors);
+  const [isSearchingSor, setIsSearchingSor] = useState(false);
+  const [remoteDuplicatePdn, setRemoteDuplicatePdn] = useState(false);
   const [companySearch, setCompanySearch] = useState("");
   const [storageSearch, setStorageSearch] = useState("");
   const [selectedStorageId, setSelectedStorageId] = useState(
@@ -99,6 +106,9 @@ export default function PdnForm({
   });
   const [selectedSorId, setSelectedSorId] = useState(
     initialData?.sor_id || defaultSorId || ""
+  );
+  const [selectedSorCache, setSelectedSorCache] = useState<SorOption | null>(
+    () => sors.find((s) => s.id === (initialData?.sor_id || defaultSorId || "")) || null
   );
   const [pdnDate, setPdnDate] = useState(initialData?.pdn_date || "");
   const [supplyOrderDate, setSupplyOrderDate] = useState(
@@ -120,6 +130,11 @@ export default function PdnForm({
     setSelectedStorageId("");
     setSelectedCompanyId("");
     setSelectedSorId(defaultSorId || "");
+    setSelectedSorCache(
+      sors.find((s) => s.id === (defaultSorId || "")) || null
+    );
+    setRemoteSors(sors);
+    setRemoteDuplicatePdn(false);
     setPdnDate("");
     setSupplyOrderDate("");
     setAmountInput("");
@@ -153,17 +168,93 @@ export default function PdnForm({
     );
   }, [storageLocations, storageSearch, selectedStorageId]);
 
+  useEffect(() => {
+    const q = sorSearch.trim();
+    if (!q) {
+      setRemoteSors(sors);
+      setIsSearchingSor(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsSearchingSor(true);
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          q,
+          include_zero: includeZeroSors ? "1" : "0",
+          limit: "30",
+        });
+        const res = await fetch(`/api/sor/search?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (Array.isArray(json.items)) {
+          setRemoteSors(json.items);
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          // ignore transient network errors
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsSearchingSor(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [sorSearch, sors, includeZeroSors]);
+
+  useEffect(() => {
+    const val = pdnNumber.trim();
+    if (!val) {
+      setRemoteDuplicatePdn(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          type: "pdn",
+          value: val,
+        });
+        if (initialData?.id) params.set("exclude_id", initialData.id);
+        const res = await fetch(`/api/check-duplicate?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        setRemoteDuplicatePdn(Boolean(json.exists));
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setRemoteDuplicatePdn(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pdnNumber, initialData?.id]);
+
   const filteredSors = useMemo(() => {
-    const q = sorSearch.trim().toLowerCase();
-    if (!q) return sors;
-    return sors.filter(
-      (s) => s.sor_number.toLowerCase().includes(q) || s.id === selectedSorId
-    );
-  }, [sors, sorSearch, selectedSorId]);
+    if (!selectedSorCache) return remoteSors;
+    if (remoteSors.some((s) => s.id === selectedSorCache.id)) return remoteSors;
+    return [selectedSorCache, ...remoteSors];
+  }, [remoteSors, selectedSorCache]);
 
   const selectedSor = useMemo(
-    () => sors.find((s) => s.id === selectedSorId),
-    [sors, selectedSorId]
+    () =>
+      filteredSors.find((s) => s.id === selectedSorId) ||
+      (selectedSorCache?.id === selectedSorId ? selectedSorCache : undefined),
+    [filteredSors, selectedSorId, selectedSorCache]
   );
 
   const effectiveRemaining = useMemo(() => {
@@ -212,11 +303,11 @@ export default function PdnForm({
   const pdnNumberDuplicateError = useMemo(() => {
     const q = pdnNumber.trim().toLowerCase();
     if (!q) return null;
-    if (existingPdnSet.has(q)) {
+    if (existingPdnSet.has(q) || remoteDuplicatePdn) {
       return "رقم إذن التسليم هذا مسجل من قبل ولا يمكن تكراره";
     }
     return null;
-  }, [pdnNumber, existingPdnSet]);
+  }, [pdnNumber, existingPdnSet, remoteDuplicatePdn]);
 
   const supplyOrderDateError = useMemo(() => {
     if (selectedSor?.request_date && supplyOrderDate && supplyOrderDate <= selectedSor.request_date) {
@@ -387,24 +478,38 @@ export default function PdnForm({
               رقم طلب أمر الإمداد *
             </label>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <input
-                type="text"
-                value={sorSearch}
-                onChange={(e) => setSorSearch(e.target.value)}
-                placeholder="ابحث برقم طلب أمر الإمداد..."
-                className="input-field bg-white"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  value={sorSearch}
+                  onChange={(e) => setSorSearch(e.target.value)}
+                  placeholder="ابحث برقم طلب الإمداد أو وصف العقد..."
+                  className="input-field bg-white"
+                />
+                {isSearchingSor && (
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[11px] font-medium text-teal-700">
+                    جاري البحث...
+                  </span>
+                )}
+              </div>
               <select
                 name="sor_id"
                 required
                 value={selectedSorId}
-                onChange={(e) => setSelectedSorId(e.target.value)}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedSorId(id);
+                  const found = filteredSors.find((s) => s.id === id) || null;
+                  setSelectedSorCache(found);
+                }}
                 className="input-field bg-white"
               >
                 <option value="">اختر طلب أمر الإمداد...</option>
                 {filteredSors.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.sor_number} — المتبقي: {formatMoney(s.remaining_amount)}
+                    {s.sor_number}
+                    {s.payment_type === "advance" ? " [عقد • سداد مقدم]" : ""} — المتبقي:{" "}
+                    {formatMoney(s.remaining_amount)}
                   </option>
                 ))}
               </select>
@@ -454,6 +559,29 @@ export default function PdnForm({
                   {effectiveRemaining !== null ? formatMoney(effectiveRemaining) : "—"}
                 </div>
               </div>
+              {selectedSor && (
+                <div
+                  className={`detail-cell sm:col-span-2 lg:col-span-3 ${
+                    selectedSor.payment_type === "advance"
+                      ? "border-violet-300 bg-violet-50/70"
+                      : "bg-white"
+                  }`}
+                >
+                  <div className="detail-label">طبيعة السداد والعقد (تلقائي)</div>
+                  <div className="detail-value text-xs">
+                    {selectedSor.payment_type === "advance" ? (
+                      <span className="font-bold text-violet-900">
+                        عقد — سداد مقدم
+                        {selectedSor.contract_description
+                          ? ` (${selectedSor.contract_description})`
+                          : ""}
+                      </span>
+                    ) : (
+                      "سداد بعد التوريد"
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

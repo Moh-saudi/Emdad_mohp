@@ -16,6 +16,7 @@ export type UserRole =
   | "viewer";
 
 export type FundingSource = "treasury" | "self_funding";
+export type PaymentType = "advance" | "after_supply";
 export type PdnStatus = "unpaid" | "in_payment" | "paid";
 export type PaymentStatus = "draft" | "forwarded" | "letter_issued" | "cancelled";
 export type TechnicalBodyLevel =
@@ -256,7 +257,11 @@ export interface Database {
           category_id: string;
           total_amount: number;
           funding_source: FundingSource;
-          request_date: string;
+          payment_type: PaymentType;
+          contract_description: string | null;
+          approval_authority: string | null;
+          items_count: number | null;
+          request_date: string | null;
           approved_by_name: string;
           notes: string | null;
           registered_by: string;
@@ -276,7 +281,11 @@ export interface Database {
           category_id: string;
           total_amount: number;
           funding_source: FundingSource;
-          request_date: string;
+          payment_type?: PaymentType;
+          contract_description?: string | null;
+          approval_authority?: string | null;
+          items_count?: number | null;
+          request_date?: string | null;
           approved_by_name: string;
           notes?: string | null;
           registered_by: string;
@@ -290,7 +299,11 @@ export interface Database {
           category_id?: string;
           total_amount?: number;
           funding_source?: FundingSource;
-          request_date?: string;
+          payment_type?: PaymentType;
+          contract_description?: string | null;
+          approval_authority?: string | null;
+          items_count?: number | null;
+          request_date?: string | null;
           approved_by_name?: string;
           notes?: string | null;
           registered_by?: string;
@@ -462,7 +475,11 @@ export interface Database {
           category_id: string;
           total_amount: number;
           funding_source: FundingSource;
-          request_date: string;
+          payment_type: PaymentType;
+          contract_description: string | null;
+          approval_authority: string | null;
+          items_count: number | null;
+          request_date: string | null;
           registered_by: string;
           notes: string | null;
           approved_by_name: string;

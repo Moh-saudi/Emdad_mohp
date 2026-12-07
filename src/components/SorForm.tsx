@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import CascadingCategorySelect, {
   type CategoryNode,
@@ -22,7 +22,9 @@ interface SorFormProps {
     category_id: string;
     total_amount: number;
     funding_source?: "treasury" | "self_funding";
-    request_date: string;
+    payment_type?: "advance" | "after_supply";
+    contract_description?: string | null;
+    request_date: string | null;
     approved_by_name: string;
     notes: string | null;
   };
@@ -43,6 +45,48 @@ export default function SorForm({
     error: null,
   });
   const [sorNumber, setSorNumber] = useState(initialData?.sor_number || "");
+  const [remoteDuplicateSor, setRemoteDuplicateSor] = useState(false);
+  const [contractDescription, setContractDescription] = useState(
+    initialData?.contract_description || ""
+  );
+  const [paymentType, setPaymentType] = useState<"advance" | "after_supply">(
+    initialData?.payment_type ||
+      (initialData?.contract_description ? "advance" : "after_supply")
+  );
+
+  useEffect(() => {
+    const val = sorNumber.trim();
+    if (!val) {
+      setRemoteDuplicateSor(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          type: "sor",
+          value: val,
+        });
+        if (initialData?.id) params.set("exclude_id", initialData.id);
+        const res = await fetch(`/api/check-duplicate?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        setRemoteDuplicateSor(Boolean(json.exists));
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setRemoteDuplicateSor(false);
+        }
+      }
+    }, 300);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [sorNumber, initialData?.id]);
 
   const existingSorSet = useMemo(
     () => new Set(existingSorNumbers.map((s) => s.trim().toLowerCase())),
@@ -52,10 +96,10 @@ export default function SorForm({
   const sorNumberDuplicateError = useMemo(() => {
     const q = sorNumber.trim().toLowerCase();
     if (!q) return null;
-    return existingSorSet.has(q)
+    return existingSorSet.has(q) || remoteDuplicateSor
       ? "رقم طلب الإمداد هذا مسجل من قبل ولا يمكن تكراره"
       : null;
-  }, [sorNumber, existingSorSet]);
+  }, [sorNumber, existingSorSet, remoteDuplicateSor]);
 
   return (
     <form action={formAction} className="card space-y-6">
@@ -115,7 +159,7 @@ export default function SorForm({
             name="total_amount"
             type="number"
             step="0.01"
-            min="0.01"
+            min="0"
             required
             dir="ltr"
             defaultValue={initialData?.total_amount ?? ""}
@@ -125,11 +169,10 @@ export default function SorForm({
         </div>
 
         <div>
-          <label className="form-label mb-1.5 block">تاريخ الطلب *</label>
+          <label className="form-label mb-1.5 block">تاريخ الطلب (اختياري)</label>
           <input
             name="request_date"
             type="date"
-            required
             dir="ltr"
             defaultValue={initialData?.request_date || ""}
             className="input-field text-left"
@@ -168,6 +211,66 @@ export default function SorForm({
               <div>
                 <div className="text-sm font-bold text-slate-900">التمويل الذاتي</div>
                 <div className="text-[11px] text-slate-500">موارد ذاتية للوزارة</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">
+            رقم العقد أو وصف العقد (إن وجد)
+          </label>
+          <input
+            name="contract_description"
+            type="text"
+            value={contractDescription}
+            onChange={(e) => {
+              const val = e.target.value;
+              setContractDescription(val);
+              if (val.trim()) {
+                setPaymentType("advance");
+              }
+            }}
+            className="input-field"
+            placeholder="مثال: T32 / UPA / رقم العقد أو وصف المناقصة الموحدة..."
+          />
+          <p className="mt-1 text-[11px] text-slate-500">
+            عند إدخال رقم أو وصف عقد، يتم تصنيف الطلب تلقائياً كعقد (سداد مقدم) وتمييزه بلون خاص.
+          </p>
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="form-label mb-1.5 block">
+            طبيعة السداد (عقد / أمر توريد) *
+          </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-slate-200 p-3 hover:border-slate-400 has-checked:border-slate-700 has-checked:bg-slate-50">
+              <input
+                type="radio"
+                name="payment_type"
+                value="after_supply"
+                checked={paymentType === "after_supply"}
+                onChange={() => setPaymentType("after_supply")}
+                className="h-4 w-4 text-slate-700"
+              />
+              <div>
+                <div className="text-sm font-bold text-slate-900">سداد بعد التوريد</div>
+                <div className="text-[11px] text-slate-500">طلب إمداد عادي يتم سداده بعد التوريد</div>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-violet-200 p-3 hover:border-violet-600 has-checked:border-violet-700 has-checked:bg-violet-50/70">
+              <input
+                type="radio"
+                name="payment_type"
+                value="advance"
+                checked={paymentType === "advance"}
+                onChange={() => setPaymentType("advance")}
+                className="h-4 w-4 text-violet-700"
+              />
+              <div>
+                <div className="text-sm font-bold text-violet-900">عقد — سداد مقدم</div>
+                <div className="text-[11px] text-violet-600">يمثل عقداً/مناقصة موحدة ويُميَّز بلون خاص</div>
               </div>
             </label>
           </div>
