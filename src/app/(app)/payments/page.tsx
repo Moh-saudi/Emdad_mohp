@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { requireAuth } from "@/lib/auth-server";
 import { can } from "@/lib/roles";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -12,6 +13,7 @@ interface PaymentsListPageProps {
     stage_id?: string;
     funding_source?: string;
     status?: string;
+    payment_type?: string;
   }>;
 }
 
@@ -35,16 +37,57 @@ export default async function PaymentsListPage({
 
   const supabase = await createClient();
 
-  const [{ data: stages }, { data: profiles }] = await Promise.all([
+  const [{ data: stages }, { data: profiles }, pdnLinks, sors] = await Promise.all([
     supabase
       .from("payment_stages")
       .select("id, stage_number, name_ar, fiscal_years(label)")
       .order("stage_number"),
     supabase.from("profiles").select("id, full_name"),
+    fetchAllRows((fromIdx, toIdx) =>
+      supabase
+        .from("priced_delivery_notes")
+        .select("payment_id, sor_id")
+        .not("payment_id", "is", null)
+        .range(fromIdx, toIdx)
+    ),
+    fetchAllRows((fromIdx, toIdx) =>
+      supabase
+        .from("supply_order_requests")
+        .select("id, payment_type")
+        .range(fromIdx, toIdx)
+    ),
   ]);
 
   const stageMap = new Map((stages || []).map((s) => [s.id, s]));
   const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
+  const sorTypeMap = new Map((sors || []).map((s) => [s.id, s.payment_type]));
+
+  // Map each payment_id to the set of payment_types among its linked PDNs
+  const paymentNatureMap = new Map<string, { hasAdvance: boolean; hasAfter: boolean }>();
+  for (const link of pdnLinks || []) {
+    if (!link.payment_id) continue;
+    const pType = sorTypeMap.get(link.sor_id);
+    if (!pType) continue;
+    const cur = paymentNatureMap.get(link.payment_id) || {
+      hasAdvance: false,
+      hasAfter: false,
+    };
+    if (pType === "advance") cur.hasAdvance = true;
+    else cur.hasAfter = true;
+    paymentNatureMap.set(link.payment_id, cur);
+  }
+
+  let matchingPaymentIds: string[] | null = null;
+  if (params.payment_type === "advance" || params.payment_type === "after_supply") {
+    matchingPaymentIds = [];
+    for (const [pid, flags] of paymentNatureMap.entries()) {
+      if (params.payment_type === "advance" && flags.hasAdvance) {
+        matchingPaymentIds.push(pid);
+      } else if (params.payment_type === "after_supply" && flags.hasAfter) {
+        matchingPaymentIds.push(pid);
+      }
+    }
+  }
 
   let query = supabase
     .from("payments")
@@ -59,6 +102,13 @@ export default async function PaymentsListPage({
   }
   if (params.status) {
     query = query.eq("status", params.status as any);
+  }
+  if (matchingPaymentIds !== null) {
+    if (matchingPaymentIds.length === 0) {
+      query = query.eq("id", "00000000-0000-0000-0000-000000000000");
+    } else {
+      query = query.in("id", matchingPaymentIds);
+    }
   }
 
   const { data: rows, count } = await query.range(from, to);
@@ -99,7 +149,7 @@ export default async function PaymentsListPage({
       {/* Filters */}
       <form
         method="GET"
-        className="grid grid-cols-1 gap-3 card p-4 sm:grid-cols-4"
+        className="grid grid-cols-1 gap-3 card p-4 sm:grid-cols-5"
       >
         <select
           name="stage_id"
@@ -126,6 +176,16 @@ export default async function PaymentsListPage({
         </select>
 
         <select
+          name="payment_type"
+          defaultValue={params.payment_type || ""}
+          className="input-field"
+        >
+          <option value="">كل أنواع السداد</option>
+          <option value="advance">عقود (سداد مقدم)</option>
+          <option value="after_supply">سداد بعد التوريد</option>
+        </select>
+
+        <select
           name="status"
           defaultValue={params.status || ""}
           className="input-field"
@@ -149,6 +209,7 @@ export default async function PaymentsListPage({
             <tr>
               <th>رقم المدفوعة</th>
               <th>مرحلة الصرف</th>
+              <th>طبيعة السداد</th>
               <th>مصدر التمويل</th>
               <th>المبلغ المطلوب</th>
               <th>المبلغ المحدد</th>
@@ -161,7 +222,7 @@ export default async function PaymentsListPage({
           <tbody>
             {(rows || []).length === 0 ? (
               <tr>
-                <td colSpan={9} className="text-center text-slate-500">
+                <td colSpan={10} className="text-center text-slate-500">
                   لا توجد مدفوعات مطابقة
                 </td>
               </tr>
@@ -174,6 +235,9 @@ export default async function PaymentsListPage({
                 };
                 const isManual = row.selection_mode === "manual";
                 const isCancelled = row.status === "cancelled";
+                const nature = paymentNatureMap.get(row.id);
+                const isPureContract = Boolean(nature?.hasAdvance && !nature?.hasAfter);
+                const isMixed = Boolean(nature?.hasAdvance && nature?.hasAfter);
                 return (
                   <tr
                     key={row.id}
@@ -182,6 +246,8 @@ export default async function PaymentsListPage({
                         ? "bg-rose-50/60"
                         : isManual
                         ? "bg-amber-50/75 hover:bg-amber-100/60"
+                        : nature?.hasAdvance
+                        ? "bg-violet-50/45 hover:bg-violet-50/80"
                         : undefined
                     }
                   >
@@ -212,6 +278,23 @@ export default async function PaymentsListPage({
                       {st
                         ? `المرحلة ${st.stage_number} — ${st.name_ar}`
                         : "—"}
+                    </td>
+                    <td>
+                      {isMixed ? (
+                        <span className="inline-flex items-center rounded-md border border-violet-200 bg-violet-100/80 px-2 py-0.5 text-[11px] font-bold text-violet-900">
+                          عقود + سداد بعد التوريد
+                        </span>
+                      ) : isPureContract ? (
+                        <span className="inline-flex items-center rounded-md border border-violet-200 bg-violet-100/80 px-2 py-0.5 text-[11px] font-bold text-violet-900">
+                          عقود (سداد مقدم)
+                        </span>
+                      ) : nature?.hasAfter ? (
+                        <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                          سداد بعد التوريد
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td>
                       {row.funding_source === "treasury"

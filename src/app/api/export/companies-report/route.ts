@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import * as XLSX from "xlsx";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { getCurrentUser } from "@/lib/auth-server";
 
 export async function GET(request: NextRequest) {
@@ -13,18 +14,28 @@ export async function GET(request: NextRequest) {
   const company = sp.get("company")?.trim() || "";
   const fromDate = sp.get("from_date")?.trim() || "";
   const toDate = sp.get("to_date")?.trim() || "";
+  const paymentType = sp.get("payment_type")?.trim() || "";
 
   const supabase = await createClient();
-  let query = supabase
-    .from("priced_delivery_notes")
-    .select("supplier_name, amount, supply_order_date, status")
-    .order("supply_order_date", { ascending: true });
+  const [pdns, sors] = await Promise.all([
+    fetchAllRows((from, to) => {
+      let query = supabase
+        .from("priced_delivery_notes")
+        .select("sor_id, supplier_name, amount, supply_order_date, status")
+        .order("supply_order_date", { ascending: true });
 
-  if (company) query = query.ilike("supplier_name", `%${company}%`);
-  if (fromDate) query = query.gte("supply_order_date", fromDate);
-  if (toDate) query = query.lte("supply_order_date", toDate);
+      if (company) query = query.ilike("supplier_name", `%${company}%`);
+      if (fromDate) query = query.gte("supply_order_date", fromDate);
+      if (toDate) query = query.lte("supply_order_date", toDate);
 
-  const { data: pdns } = await query;
+      return query.range(from, to);
+    }),
+    fetchAllRows((from, to) =>
+      supabase.from("supply_order_requests").select("id, payment_type").range(from, to)
+    ),
+  ]);
+
+  const sorTypeMap = new Map((sors || []).map((s) => [s.id, s.payment_type]));
 
   const map = new Map<
     string,
@@ -32,6 +43,8 @@ export async function GET(request: NextRequest) {
       name: string;
       count: number;
       totalAmount: number;
+      advanceAmount: number;
+      afterSupplyAmount: number;
       unpaidAmount: number;
       inPaymentAmount: number;
       paidAmount: number;
@@ -41,11 +54,21 @@ export async function GET(request: NextRequest) {
   >();
 
   for (const r of pdns || []) {
+    const pType = sorTypeMap.get(r.sor_id) || "after_supply";
+    if (
+      (paymentType === "advance" || paymentType === "after_supply") &&
+      pType !== paymentType
+    ) {
+      continue;
+    }
+
     const name = r.supplier_name || "غير محدد";
     const cur = map.get(name) || {
       name,
       count: 0,
       totalAmount: 0,
+      advanceAmount: 0,
+      afterSupplyAmount: 0,
       unpaidAmount: 0,
       inPaymentAmount: 0,
       paidAmount: 0,
@@ -55,6 +78,8 @@ export async function GET(request: NextRequest) {
     const amt = Number(r.amount || 0);
     cur.count += 1;
     cur.totalAmount += amt;
+    if (pType === "advance") cur.advanceAmount += amt;
+    else cur.afterSupplyAmount += amt;
     if (r.status === "unpaid") cur.unpaidAmount += amt;
     else if (r.status === "in_payment") cur.inPaymentAmount += amt;
     else if (r.status === "paid") cur.paidAmount += amt;
@@ -78,6 +103,8 @@ export async function GET(request: NextRequest) {
       "أول تاريخ توريد": r.firstSupplyDate,
       "آخر تاريخ توريد": r.lastSupplyDate,
       "إجمالي الأذون": r.totalAmount,
+      "عقود (سداد مقدم)": r.advanceAmount,
+      "سداد بعد التوريد": r.afterSupplyAmount,
       "غير مدفوع": r.unpaidAmount,
       "قيد السداد": r.inPaymentAmount,
       "تم مخاطبة المالية": r.paidAmount,

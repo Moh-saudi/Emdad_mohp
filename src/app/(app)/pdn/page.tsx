@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Plus, Download } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { requireAuth } from "@/lib/auth-server";
 import { can } from "@/lib/roles";
 import { formatDate, formatMoney } from "@/lib/format";
@@ -17,6 +18,7 @@ interface PdnListPageProps {
     sor_number?: string;
     from_date?: string;
     to_date?: string;
+    payment_type?: string;
   }>;
 }
 
@@ -40,16 +42,21 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
   const [
     { data: technicalBodies },
     { data: categories },
-    { data: sors },
-    { data: payments },
+    sors,
+    payments,
     { data: profiles },
   ] = await Promise.all([
     supabase.from("technical_bodies").select("id, parent_id, name_ar").order("name_ar"),
     supabase.from("categories").select("id, parent_id, name_ar"),
-    supabase
-      .from("supply_order_requests")
-      .select("id, sor_number, technical_body_id"),
-    supabase.from("payments").select("id, payment_number"),
+    fetchAllRows((fromIdx, toIdx) =>
+      supabase
+        .from("supply_order_requests")
+        .select("id, sor_number, technical_body_id, payment_type, contract_description")
+        .range(fromIdx, toIdx)
+    ),
+    fetchAllRows((fromIdx, toIdx) =>
+      supabase.from("payments").select("id, payment_number").range(fromIdx, toIdx)
+    ),
     supabase.from("profiles").select("id, full_name"),
   ]);
 
@@ -66,9 +73,9 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
   const paymentMap = new Map((payments || []).map((p) => [p.id, p.payment_number]));
   const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
 
-  // Pre-filter SOR IDs if technical_body_id or sor_number filter is set
+  // Pre-filter SOR IDs if technical_body_id, sor_number, or payment_type filter is set
   let matchingSorIds: string[] | null = null;
-  if (params.technical_body_id || params.sor_number) {
+  if (params.technical_body_id || params.sor_number || params.payment_type) {
     matchingSorIds = (sors || [])
       .filter((s) => {
         if (
@@ -82,6 +89,13 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
           !s.sor_number
             .toLowerCase()
             .includes(params.sor_number.trim().toLowerCase())
+        ) {
+          return false;
+        }
+        if (
+          (params.payment_type === "advance" ||
+            params.payment_type === "after_supply") &&
+          s.payment_type !== params.payment_type
         ) {
           return false;
         }
@@ -200,13 +214,23 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
       {/* Filters */}
       <form
         method="GET"
-        className="no-print grid grid-cols-1 gap-3 card p-4 sm:grid-cols-3 lg:grid-cols-6"
+        className="no-print grid grid-cols-1 gap-3 card p-4 sm:grid-cols-3 lg:grid-cols-7"
       >
         <select name="status" defaultValue={params.status || ""} className="input-field">
           <option value="">كل الحالات</option>
           <option value="unpaid">غير مدفوع</option>
           <option value="in_payment">قيد السداد</option>
           <option value="paid">تم مخاطبة المالية للدفع</option>
+        </select>
+
+        <select
+          name="payment_type"
+          defaultValue={params.payment_type || ""}
+          className="input-field"
+        >
+          <option value="">كل أنواع السداد</option>
+          <option value="advance">عقود (سداد مقدم)</option>
+          <option value="after_supply">سداد بعد التوريد</option>
         </select>
 
         <select
@@ -256,8 +280,9 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
           title="تاريخ أمر التوريد إلى"
         />
 
-        <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-3 lg:col-span-6">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:col-span-3 lg:col-span-7">
           {(params.status ||
+            params.payment_type ||
             params.technical_body_id ||
             params.supplier ||
             params.sor_number ||
@@ -283,6 +308,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
               <th>تاريخ الإذن</th>
               <th>المورد</th>
               <th>رقم طلب الإمداد</th>
+              <th>طبيعة السداد / العقد</th>
               <th>الجهة الفنية</th>
               <th>الفئة</th>
               <th>تاريخ أمر التوريد</th>
@@ -295,7 +321,7 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
           <tbody>
             {(rows || []).length === 0 ? (
               <tr>
-                <td colSpan={12} className="text-center text-slate-500">
+                <td colSpan={13} className="text-center text-slate-500">
                   لا توجد أذون مطابقة
                 </td>
               </tr>
@@ -308,11 +334,16 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
                 };
                 const payNum = row.payment_id ? paymentMap.get(row.payment_id) : null;
                 const isEdited = Boolean(row.updated_by || row.edit_reason);
+                const isContract = sor?.payment_type === "advance";
                 return (
                   <tr
                     key={row.id}
                     className={
-                      isEdited ? "bg-amber-50/75 hover:bg-amber-100/60" : undefined
+                      isEdited
+                        ? "bg-amber-50/75 hover:bg-amber-100/60"
+                        : isContract
+                        ? "bg-violet-50/45 hover:bg-violet-50/80"
+                        : undefined
                     }
                   >
                     <td className="font-mono text-xs font-bold text-slate-600">
@@ -352,6 +383,28 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
                         >
                           {sor.sor_number}
                         </Link>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td>
+                      {sor ? (
+                        isContract ? (
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center rounded-md border border-violet-200 bg-violet-100/80 px-2 py-0.5 text-[11px] font-bold text-violet-900">
+                              عقد • سداد مقدم
+                            </span>
+                            {sor.contract_description && (
+                              <div className="max-w-[180px] truncate text-[11px] text-violet-800" title={sor.contract_description}>
+                                {sor.contract_description}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                            سداد بعد التوريد
+                          </span>
+                        )
                       ) : (
                         "—"
                       )}

@@ -10,6 +10,7 @@ import {
   Filter,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
+import { fetchAllRows } from "@/lib/supabase/fetch-all";
 import { requireAuth } from "@/lib/auth-server";
 import { formatMoney, formatPercent } from "@/lib/format";
 import { ROLE_LABELS } from "@/lib/roles";
@@ -31,6 +32,7 @@ interface DashboardPageProps {
     technical_body_id?: string;
     category_id?: string;
     company?: string;
+    payment_type?: string;
   }>;
 }
 
@@ -64,37 +66,52 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     categories || []
   );
 
-  let sorQuery = supabase.from("sor_summary").select("*");
-  if (selectedFY) {
-    sorQuery = sorQuery
-      .gte("request_date", selectedFY.start_date)
-      .lte("request_date", selectedFY.end_date);
-  }
-  if (scope.hasBodyScope) {
-    sorQuery = sorQuery.in("technical_body_id", Array.from(scope.allowedBodyIds));
-  }
-  if (scope.hasCategoryScope) {
-    sorQuery = sorQuery.in("category_id", Array.from(scope.allowedCategoryIds));
-  }
-  if (params.technical_body_id) {
-    const scopeIds = Array.from(
-      getDescendantBodyIds(params.technical_body_id, technicalBodies || [])
-    );
-    sorQuery = sorQuery.in("technical_body_id", scopeIds);
-  }
-  if (params.category_id) {
-    sorQuery = sorQuery.eq("category_id", params.category_id);
-  }
-  const { data: sors } = await sorQuery;
+  const sors = await fetchAllRows((from, to) => {
+    let sorQuery = supabase.from("sor_summary").select("*");
+    if (selectedFY) {
+      sorQuery = sorQuery
+        .gte("request_date", selectedFY.start_date)
+        .lte("request_date", selectedFY.end_date);
+    }
+    if (scope.hasBodyScope) {
+      sorQuery = sorQuery.in("technical_body_id", Array.from(scope.allowedBodyIds));
+    }
+    if (scope.hasCategoryScope) {
+      sorQuery = sorQuery.in("category_id", Array.from(scope.allowedCategoryIds));
+    }
+    if (params.technical_body_id) {
+      const scopeIds = Array.from(
+        getDescendantBodyIds(params.technical_body_id, technicalBodies || [])
+      );
+      sorQuery = sorQuery.in("technical_body_id", scopeIds);
+    }
+    if (params.category_id) {
+      sorQuery = sorQuery.eq("category_id", params.category_id);
+    }
+    if (params.payment_type === "advance" || params.payment_type === "after_supply") {
+      sorQuery = sorQuery.eq("payment_type", params.payment_type);
+    }
+    return sorQuery.range(from, to);
+  });
   const sorList = sors || [];
   const sorIds = new Set(sorList.map((s) => s.id));
 
-  const { data: allPdns } = await supabase
-    .from("priced_delivery_notes")
-    .select("id, sor_id, category_id, supplier_name, amount, status, payment_id, pdn_date, created_at");
+  const allPdns = await fetchAllRows((from, to) =>
+    supabase
+      .from("priced_delivery_notes")
+      .select(
+        "id, sor_id, category_id, supplier_name, amount, status, payment_id, pdn_date, created_at"
+      )
+      .range(from, to)
+  );
 
   const filteredPdns = (allPdns || []).filter((p) => {
-    if (selectedFY || params.technical_body_id || params.category_id) {
+    if (
+      selectedFY ||
+      params.technical_body_id ||
+      params.category_id ||
+      params.payment_type
+    ) {
       if (!sorIds.has(p.sor_id)) return false;
     }
     if (params.company && p.supplier_name !== params.company) {
@@ -103,17 +120,34 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     return true;
   });
 
-  let payQuery = supabase.from("payments").select("*");
-  if (selectedFY) {
-    const fyStageIds = (stages || [])
-      .filter((st) => st.fiscal_year_id === selectedFY.id)
-      .map((st) => st.id);
-    if (fyStageIds.length > 0) {
-      payQuery = payQuery.in("payment_stage_id", fyStageIds);
+  const payments = await fetchAllRows((from, to) => {
+    let payQuery = supabase.from("payments").select("*");
+    if (selectedFY) {
+      const fyStageIds = (stages || [])
+        .filter((st) => st.fiscal_year_id === selectedFY.id)
+        .map((st) => st.id);
+      if (fyStageIds.length > 0) {
+        payQuery = payQuery.in("payment_stage_id", fyStageIds);
+      }
     }
-  }
-  const { data: payments } = await payQuery;
+    return payQuery.range(from, to);
+  });
   const paymentList = payments || [];
+
+  const contractSors = sorList.filter((s) => s.payment_type === "advance");
+  const afterSupplySors = sorList.filter((s) => s.payment_type !== "advance");
+  const contractStats = {
+    count: contractSors.length,
+    total: contractSors.reduce((acc, s) => acc + Number(s.total_amount), 0),
+    covered: contractSors.reduce((acc, s) => acc + Number(s.covered_amount), 0),
+    remaining: contractSors.reduce((acc, s) => acc + Number(s.remaining_amount), 0),
+  };
+  const afterSupplyStats = {
+    count: afterSupplySors.length,
+    total: afterSupplySors.reduce((acc, s) => acc + Number(s.total_amount), 0),
+    covered: afterSupplySors.reduce((acc, s) => acc + Number(s.covered_amount), 0),
+    remaining: afterSupplySors.reduce((acc, s) => acc + Number(s.remaining_amount), 0),
+  };
 
   // Calculations
   const totalSorValue = sorList.reduce((acc, s) => acc + Number(s.total_amount), 0);
@@ -672,7 +706,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <span>فلاتر التحليل الإحصائي الموحد</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <div>
             <label className="form-label mb-1">السنة المالية (تاريخ الطلب)</label>
             <select
@@ -737,6 +771,19 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </select>
           </div>
 
+          <div>
+            <label className="form-label mb-1">طبيعة السداد</label>
+            <select
+              name="payment_type"
+              defaultValue={params.payment_type || ""}
+              className="input-field"
+            >
+              <option value="">الكل (عقود + سداد)</option>
+              <option value="advance">عقود (سداد مقدم)</option>
+              <option value="after_supply">سداد بعد التوريد</option>
+            </select>
+          </div>
+
           <div className="flex items-end gap-2">
             <button type="submit" className="btn-primary flex-1">
               تطبيق الفلتر
@@ -747,6 +794,71 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
         </div>
       </form>
+
+      {/* Contracts vs Regular Supply Comparison */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Link
+          href="/sor?payment_type=advance"
+          className="card border-violet-200 bg-violet-50/45 p-4 transition hover:border-violet-300 hover:bg-violet-50/75"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-violet-700">عقود • سداد مقدم</div>
+              <div className="mt-1 text-xl font-bold tabular-nums text-violet-950">
+                {formatMoney(contractStats.total)}
+              </div>
+            </div>
+            <span className="rounded-lg border border-violet-200 bg-white px-2.5 py-1 text-xs font-bold tabular-nums text-violet-900">
+              {contractStats.count} عقد
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-violet-200/70 pt-2.5 text-xs">
+            <div>
+              <span className="text-violet-700">المسدَّد: </span>
+              <span className="font-bold tabular-nums text-emerald-700">
+                {formatMoney(contractStats.covered)}
+              </span>
+            </div>
+            <div>
+              <span className="text-violet-700">المتبقي: </span>
+              <span className="font-bold tabular-nums text-violet-950">
+                {formatMoney(contractStats.remaining)}
+              </span>
+            </div>
+          </div>
+        </Link>
+
+        <Link
+          href="/sor?payment_type=after_supply"
+          className="card border-slate-200 bg-white p-4 transition hover:border-teal-300 hover:bg-slate-50/60"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <div className="text-xs font-bold text-slate-600">طلبات سداد بعد التوريد</div>
+              <div className="mt-1 text-xl font-bold tabular-nums text-slate-900">
+                {formatMoney(afterSupplyStats.total)}
+              </div>
+            </div>
+            <span className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-700">
+              {afterSupplyStats.count} طلب
+            </span>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-2.5 text-xs">
+            <div>
+              <span className="text-slate-500">المسدَّد: </span>
+              <span className="font-bold tabular-nums text-emerald-700">
+                {formatMoney(afterSupplyStats.covered)}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-500">المتبقي: </span>
+              <span className="font-bold tabular-nums text-slate-900">
+                {formatMoney(afterSupplyStats.remaining)}
+              </span>
+            </div>
+          </div>
+        </Link>
+      </div>
 
       {/* Visual Charts & 4-Stage Pipeline */}
       <DashboardCharts

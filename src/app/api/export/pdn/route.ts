@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
       fetchAllRows((from, to) =>
         supabase
           .from("supply_order_requests")
-          .select("id, sor_number, technical_body_id")
+          .select("id, sor_number, technical_body_id, payment_type, contract_description")
           .range(from, to)
       ),
       fetchAllRows((from, to) =>
@@ -40,6 +40,7 @@ export async function GET(request: NextRequest) {
   const payMap = new Map((payments || []).map((p) => [p.id, p.payment_number]));
 
   const status = sp.get("status");
+  const paymentType = sp.get("payment_type");
   const tbId = sp.get("technical_body_id");
   const supplier = sp.get("supplier");
   const sorNumber = sp.get("sor_number");
@@ -47,13 +48,18 @@ export async function GET(request: NextRequest) {
   const toDate = sp.get("to_date");
 
   let matchingSorIds: string[] | null = null;
-  if (tbId || sorNumber) {
+  if (tbId || sorNumber || paymentType) {
     matchingSorIds = (sors || [])
       .filter((s) => {
         if (tbId && s.technical_body_id !== tbId) return false;
         if (
           sorNumber &&
           !s.sor_number.toLowerCase().includes(sorNumber.trim().toLowerCase())
+        )
+          return false;
+        if (
+          (paymentType === "advance" || paymentType === "after_supply") &&
+          s.payment_type !== paymentType
         )
           return false;
         return true;
@@ -89,6 +95,12 @@ export async function GET(request: NextRequest) {
       "تاريخ الإذن": r.pdn_date,
       "المورد": r.supplier_name,
       "رقم طلب الإمداد": sor?.sor_number || "",
+      "طبيعة السداد": sor
+        ? sor.payment_type === "advance"
+          ? "سداد مقدم (عقد)"
+          : "سداد بعد التوريد"
+        : "",
+      "رقم / وصف العقد": sor?.contract_description || "",
       "الجهة الفنية": sor ? bodyMap.get(sor.technical_body_id) || "" : "",
       "الفئة": catMap.get(r.category_id) || "",
       "تاريخ أمر التوريد": r.supply_order_date,
