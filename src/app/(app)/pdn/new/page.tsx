@@ -93,15 +93,15 @@ export default async function NewPdnPage({
     : allCats;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <BackButton fallbackHref="/pdn" />
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">تسجيل إذن تسليم مسعّر جديد</h1>
           <p className="text-sm text-slate-500">
-            ربط إذن التسليم بطلب أمر إمداد وتحديد تاريخ أمر التوريد
+            ابحث مباشرة عن طلب أمر الإمداد وأكمل بيانات إذن التسليم والشركة الموردة
           </p>
         </div>
+        <BackButton fallbackHref="/pdn" />
       </div>
 
       <PdnForm

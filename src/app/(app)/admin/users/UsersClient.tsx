@@ -266,49 +266,78 @@ export default function UsersClient({
     ? buildWhatsAppUrl(lastUpdatedCreds)
     : null;
 
+  const activeCount = useMemo(
+    () => users.filter((u) => u.is_active).length,
+    [users]
+  );
+  const inactiveCount = users.length - activeCount;
+
   return (
-    <div className="space-y-6">
-      {/* Search, Filter & Add Button Bar */}
-      <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative min-w-[240px] flex-1">
-            <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث بالاسم، البريد، رقم الهاتف، أو الرقم القومي..."
-              style={{ paddingRight: "2.25rem" }}
-              className="input-field"
-            />
+    <div className="space-y-5">
+      {/* Segmented Status Tabs + Search + Add Button Bar */}
+      <div className="card space-y-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
+            {(
+              [
+                { id: "all", label: "الكل", count: users.length },
+                { id: "active", label: "نشط", count: activeCount },
+                { id: "inactive", label: "معطل", count: inactiveCount },
+              ] as const
+            ).map((tab) => {
+              const active = statusFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    active
+                      ? "bg-white text-teal-800 shadow-xs"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] tabular-nums ${
+                      active
+                        ? "bg-teal-50 text-teal-800"
+                        : "bg-slate-200/70 text-slate-600"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <select
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as "all" | "active" | "inactive")
-            }
-            className="input-field w-auto min-w-[160px]"
+          <button
+            type="button"
+            onClick={() => {
+              setPasswordVal(generateStrongPassword());
+              setAddCatIds([]);
+              setAddTab("basic");
+              setModalOpen(true);
+            }}
+            className="btn-primary"
           >
-            <option value="all">كافة الحالات (نشط / معطل)</option>
-            <option value="active">نشط فقط</option>
-            <option value="inactive">معطل فقط</option>
-          </select>
+            <UserPlus className="h-4 w-4" />
+            <span>إضافة مستخدم جديد</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            setPasswordVal(generateStrongPassword());
-            setAddCatIds([]);
-            setAddTab("basic");
-            setModalOpen(true);
-          }}
-          className="btn-primary"
-        >
-          <UserPlus className="h-4 w-4" />
-          <span>إضافة مستخدم وصلاحية جديدة</span>
-        </button>
+        <div className="relative">
+          <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="ابحث بالاسم، البريد الإلكتروني، رقم الهاتف، أو الرقم القومي..."
+            style={{ paddingRight: "2.4rem" }}
+            className="input-field"
+          />
+        </div>
       </div>
 
       {state.createdCredentials && (
@@ -397,31 +426,67 @@ export default function UsersClient({
                         : "—"}
                     </td>
                     <td>
-                      <div className="space-y-1 text-xs">
-                        <div>
-                          <span className="text-slate-500">الجهات: </span>
+                      <div className="space-y-1.5 text-xs">
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[11px] text-slate-500">الجهات:</span>
                           {uBodies.length === 0 ? (
-                            <span className="font-semibold text-teal-700">الكل</span>
-                          ) : (
-                            <span className="font-semibold text-slate-800">
-                              {uBodies
-                                .map((id) => bodyMap.get(id))
-                                .filter(Boolean)
-                                .join("، ")}
+                            <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-800">
+                              الكل
                             </span>
+                          ) : (
+                            <>
+                              {uBodies.slice(0, 1).map((id) => (
+                                <span
+                                  key={id}
+                                  className="max-w-[170px] truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-800"
+                                  title={bodyMap.get(id) || ""}
+                                >
+                                  {bodyMap.get(id)}
+                                </span>
+                              ))}
+                              {uBodies.length > 1 && (
+                                <span
+                                  title={uBodies
+                                    .map((id) => bodyMap.get(id))
+                                    .filter(Boolean)
+                                    .join("، ")}
+                                  className="rounded-md bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-slate-700"
+                                >
+                                  +{uBodies.length - 1}
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
-                        <div>
-                          <span className="text-slate-500">الفئات: </span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <span className="text-[11px] text-slate-500">الفئات:</span>
                           {uCats.length === 0 ? (
-                            <span className="font-semibold text-teal-700">الكل</span>
-                          ) : (
-                            <span className="font-semibold text-slate-800">
-                              {uCats
-                                .map((id) => catMap.get(id))
-                                .filter(Boolean)
-                                .join("، ")}
+                            <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-800">
+                              الكل
                             </span>
+                          ) : (
+                            <>
+                              {uCats.slice(0, 2).map((id) => (
+                                <span
+                                  key={id}
+                                  className="max-w-[130px] truncate rounded-md border border-teal-200 bg-teal-50/70 px-1.5 py-0.5 text-[11px] font-semibold text-teal-900"
+                                  title={catMap.get(id) || ""}
+                                >
+                                  {catMap.get(id)}
+                                </span>
+                              ))}
+                              {uCats.length > 2 && (
+                                <span
+                                  title={uCats
+                                    .map((id) => catMap.get(id))
+                                    .filter(Boolean)
+                                    .join("، ")}
+                                  className="rounded-md bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-teal-900"
+                                >
+                                  +{uCats.length - 2} أخرى
+                                </span>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>
@@ -433,7 +498,7 @@ export default function UsersClient({
                         onChange={(e) =>
                           handleRoleChange(u.id, e.target.value as UserRole)
                         }
-                        className="input-field max-w-[200px] py-1 text-xs"
+                        className="input-field min-w-[185px] py-1.5 text-xs"
                       >
                         {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
                           <option key={r} value={r}>

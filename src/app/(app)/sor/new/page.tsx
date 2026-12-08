@@ -38,15 +38,15 @@ export default async function NewSorPage() {
     : allCats;
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <BackButton fallbackHref="/sor" />
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">تسجيل طلب أمر إمداد جديد</h1>
           <p className="text-sm text-slate-500">
             إدخال بيانات طلب أمر الإمداد المعتمد على نظام الهيئة المصرية للشراء الموحد
           </p>
         </div>
+        <BackButton fallbackHref="/sor" />
       </div>
 
       <SorForm
