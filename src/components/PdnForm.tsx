@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileText, Receipt, Building2 } from "lucide-react";
+import { CheckCircle2, FileText } from "lucide-react";
 import type { CategoryNode } from "@/components/CascadingCategorySelect";
 import type { PdnFormState } from "@/app/(app)/pdn/actions";
 import SearchableCombobox, {
@@ -362,7 +362,7 @@ export default function PdnForm({
     const q = pdnNumber.trim().toLowerCase();
     if (!q) return null;
     if (existingPdnSet.has(q) || remoteDuplicatePdn) {
-      return "رقم إذن التسليم هذا مسجل من قبل ولا يمكن تكراره";
+      return "رقم إذن التسليم مسجل من قبل";
     }
     return null;
   }, [pdnNumber, existingPdnSet, remoteDuplicatePdn]);
@@ -373,16 +373,16 @@ export default function PdnForm({
       supplyOrderDate &&
       supplyOrderDate <= selectedSor.request_date
     ) {
-      return `تاريخ أمر التوريد يجب أن يكون بعد تاريخ طلب الإمداد (${formatDate(
+      return `يجب أن يكون بعد تاريخ الطلب (${formatDate(
         selectedSor.request_date
-      )}) ولا يصح أن يكون في نفس اليوم`;
+      )})`;
     }
     return null;
   }, [selectedSor, supplyOrderDate]);
 
   const pdnDateError = useMemo(() => {
     if (supplyOrderDate && pdnDate && pdnDate <= supplyOrderDate) {
-      return "تاريخ إذن التسليم يجب أن يكون بعد تاريخ أمر التوريد ولا يصح أن يكون في نفس اليوم";
+      return "يجب أن يكون بعد تاريخ أمر التوريد";
     }
     if (
       !supplyOrderDate &&
@@ -390,9 +390,9 @@ export default function PdnForm({
       pdnDate &&
       pdnDate <= selectedSor.request_date
     ) {
-      return `تاريخ إذن التسليم يجب أن يكون بعد تاريخ طلب الإمداد (${formatDate(
+      return `يجب أن يكون بعد تاريخ الطلب (${formatDate(
         selectedSor.request_date
-      )}) ولا يصح أن يكون في نفس اليوم`;
+      )})`;
     }
     return null;
   }, [selectedSor, pdnDate, supplyOrderDate]);
@@ -435,343 +435,346 @@ export default function PdnForm({
         </div>
       )}
 
-      <form key={formKey} action={formAction} className="space-y-5">
+      <form key={formKey} action={formAction} className="space-y-3">
         {state.error && (
-          <div className="alert-error" role="alert">
+          <div className="alert-error py-2 text-xs" role="alert">
             {state.error}
           </div>
         )}
 
-        {/* Section 1: Supply Order Request (Instant Direct Search) */}
-        <section className="card space-y-4 p-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-              <FileText className="h-4 w-4" />
-            </div>
+        <input type="hidden" name="category_id" value={effectiveCategoryId} />
+
+        {/* Single-screen 2-pane desktop cockpit */}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          {/* Right 8 cols: All Form Inputs */}
+          <div className="card space-y-3.5 p-4 lg:col-span-8">
+            {/* Row 1: SOR Searchable Combobox */}
             <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                1. ربط طلب أمر الإمداد *
-              </h2>
-              <p className="text-xs text-slate-500">
-                اكتب رقم الطلب أو وصف العقد وستظهر النتائج فوراً للاختيار المباشر
-              </p>
+              <label className="form-label form-label-required mb-1">
+                طلب أمر الإمداد
+              </label>
+              <SearchableCombobox
+                name="sor_id"
+                required
+                value={selectedSorId}
+                selectedOption={selectedSorOption}
+                options={sorComboboxOptions}
+                searchValue={sorSearch}
+                onSearchChange={setSorSearch}
+                onSelect={(opt) => {
+                  if (!opt) {
+                    setSelectedSorId("");
+                    setSelectedSorCache(null);
+                  } else {
+                    setSelectedSorId(opt.id);
+                    setSelectedSorCache(opt.data || null);
+                    setSorSearch("");
+                  }
+                }}
+                placeholder="اكتب رقم طلب الإمداد (مثال: 8932731) أو وصف العقد للاختيار المباشر..."
+                emptyText="لا توجد طلبات إمداد مطابقة"
+                isLoading={isSearchingSor}
+              />
+            </div>
+
+            {/* Row 2: PDN Number + PDN Date + Supply Order Date */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label className="form-label form-label-required mb-1">
+                  رقم إذن التسليم المسعّر
+                </label>
+                <input
+                  name="pdn_number"
+                  type="text"
+                  required
+                  dir="ltr"
+                  value={pdnNumber}
+                  onChange={(e) => setPdnNumber(e.target.value)}
+                  className={`input-field text-left ${
+                    pdnNumberDuplicateError
+                      ? "border-red-500 focus:border-red-500"
+                      : ""
+                  }`}
+                  placeholder="مثال: 2026-001"
+                />
+                {pdnNumberDuplicateError && (
+                  <p className="mt-0.5 text-[11px] font-bold text-red-700" role="alert">
+                    {pdnNumberDuplicateError}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="form-label form-label-required mb-1">
+                  تاريخ إذن التسليم
+                </label>
+                <input
+                  name="pdn_date"
+                  type="date"
+                  required
+                  dir="ltr"
+                  value={pdnDate}
+                  onChange={(e) => setPdnDate(e.target.value)}
+                  className={`input-field text-left ${
+                    pdnDateError ? "border-red-500 focus:border-red-500" : ""
+                  }`}
+                />
+                {pdnDateError && (
+                  <p className="mt-0.5 text-[11px] font-bold text-red-700" role="alert">
+                    {pdnDateError}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="form-label mb-1">تاريخ أمر التوريد</label>
+                <input
+                  name="supply_order_date"
+                  type="date"
+                  dir="ltr"
+                  value={supplyOrderDate}
+                  onChange={(e) => setSupplyOrderDate(e.target.value)}
+                  className={`input-field text-left ${
+                    supplyOrderDateError
+                      ? "border-red-500 focus:border-red-500"
+                      : ""
+                  }`}
+                />
+                {supplyOrderDateError && (
+                  <p className="mt-0.5 text-[11px] font-bold text-red-700" role="alert">
+                    {supplyOrderDateError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Row 3: Company + Storage Location */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="form-label form-label-required mb-1">
+                  اسم الشركة / المورد
+                </label>
+                <SearchableCombobox
+                  name="company_id"
+                  required
+                  value={selectedCompanyId}
+                  selectedOption={selectedCompanyOption}
+                  options={companyOptions}
+                  searchValue={companySearch}
+                  onSearchChange={setCompanySearch}
+                  onSelect={(opt) => {
+                    setSelectedCompanyId(opt ? opt.id : "");
+                    setCompanySearch("");
+                  }}
+                  placeholder="اكتب اسم الشركة للاختيار المباشر..."
+                  emptyText="لا توجد شركة مطابقة"
+                />
+              </div>
+
+              <div>
+                <label className="form-label mb-1">المخزن (اختياري)</label>
+                <SearchableCombobox
+                  name="storage_location_id"
+                  value={selectedStorageId}
+                  selectedOption={selectedStorageOption}
+                  options={storageOptions}
+                  searchValue={storageSearch}
+                  onSearchChange={setStorageSearch}
+                  onSelect={(opt) => {
+                    setSelectedStorageId(opt ? opt.id : "");
+                    setStorageSearch("");
+                  }}
+                  placeholder="ابحث واختر المخزن..."
+                  emptyText="لا توجد مخازن مطابقة"
+                />
+              </div>
+            </div>
+
+            {/* Row 4: Amount + Edit Reason (if edit) */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={initialData ? "" : "sm:col-span-2"}>
+                <label className="form-label form-label-required mb-1">
+                  قيمة الإذن (ج.م)
+                </label>
+                <input
+                  name="amount"
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  dir="ltr"
+                  value={amountInput}
+                  onChange={(e) => setAmountInput(e.target.value)}
+                  className={`input-field text-left text-base font-bold tabular-nums ${
+                    exceedsRemaining ? "border-red-500 focus:border-red-500" : ""
+                  }`}
+                  placeholder="0.00"
+                />
+              </div>
+
+              {initialData && (
+                <div>
+                  <label className="form-label form-label-required mb-1 text-amber-900">
+                    سبب التعديل
+                  </label>
+                  <input
+                    name="edit_reason"
+                    type="text"
+                    required
+                    minLength={3}
+                    className="input-field border-amber-300 bg-amber-50/40"
+                    placeholder="سبب التعديل (إجباري للرقابة)..."
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Action Bar inside the card */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+              <div className="text-xs text-slate-500">
+                {exceedsRemaining ? (
+                  <span className="font-bold text-red-700">
+                    القيمة تتجاوز المتبقي ({formatMoney(effectiveRemaining)})!
+                  </span>
+                ) : amountInWords ? (
+                  <span className="font-semibold text-teal-800">
+                    {amountInWords}
+                  </span>
+                ) : (
+                  <span>أكمل الحقول المطلوبة ثم اضغط حفظ</span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Link href={cancelHref} className="btn-secondary">
+                  إلغاء
+                </Link>
+                <button
+                  type="submit"
+                  disabled={
+                    isPending ||
+                    exceedsRemaining ||
+                    Boolean(pdnNumberDuplicateError) ||
+                    Boolean(pdnDateError) ||
+                    Boolean(supplyOrderDateError)
+                  }
+                  className="btn-primary px-6"
+                >
+                  {isPending ? "جاري الحفظ..." : submitLabel}
+                </button>
+              </div>
             </div>
           </div>
 
-          <SearchableCombobox
-            name="sor_id"
-            required
-            value={selectedSorId}
-            selectedOption={selectedSorOption}
-            options={sorComboboxOptions}
-            searchValue={sorSearch}
-            onSearchChange={setSorSearch}
-            onSelect={(opt) => {
-              if (!opt) {
-                setSelectedSorId("");
-                setSelectedSorCache(null);
-              } else {
-                setSelectedSorId(opt.id);
-                setSelectedSorCache(opt.data || null);
-                setSorSearch("");
-              }
-            }}
-            placeholder="اكتب رقم طلب الإمداد (مثال: 8932731) أو وصف العقد..."
-            emptyText="لا توجد طلبات إمداد مطابقة (تأكد من وجود قيمة متبقية)"
-            isLoading={isSearchingSor}
-          />
-
-          <input type="hidden" name="category_id" value={effectiveCategoryId} />
-
-          {selectedSor && (
-            <div
-              className={`rounded-xl border p-4 ${
-                selectedSor.payment_type === "advance"
-                  ? "border-violet-200 bg-violet-50/45"
-                  : "border-slate-200 bg-slate-50/60"
-              }`}
-            >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-slate-600">
-                    بيانات الطلب المرتبط:
+          {/* Left 4 cols: Live SOR Summary Sidebar */}
+          <aside
+            className={`card flex flex-col justify-between p-4 lg:col-span-4 ${
+              selectedSor?.payment_type === "advance"
+                ? "border-violet-200 bg-violet-50/45"
+                : "bg-slate-50/60"
+            }`}
+          >
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-teal-700" />
+                  <span className="text-xs font-bold text-slate-800">
+                    ملخص طلب الإمداد المرتبط
                   </span>
-                  {selectedSor.payment_type === "advance" ? (
-                    <span className="rounded-md border border-violet-200 bg-violet-100 px-2 py-0.5 text-[11px] font-bold text-violet-900">
-                      عقد — سداد مقدم
-                      {selectedSor.contract_description
-                        ? ` (${selectedSor.contract_description})`
-                        : ""}
-                    </span>
-                  ) : (
-                    <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                      سداد بعد التوريد
-                    </span>
+                </div>
+                {selectedSor && (
+                  <span
+                    className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                      selectedSor.payment_type === "advance"
+                        ? "border-violet-200 bg-violet-100 text-violet-900"
+                        : "border-slate-200 bg-white text-slate-700"
+                    }`}
+                  >
+                    {selectedSor.payment_type === "advance"
+                      ? "عقد • سداد مقدم"
+                      : "سداد بعد التوريد"}
+                  </span>
+                )}
+              </div>
+
+              {!selectedSor ? (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 p-6 text-center text-xs text-slate-500">
+                  اختر طلب أمر الإمداد من حقل البحث لعرض الجهة الفنية والفئة والمتبقي المتاح هنا تلقائياً.
+                </div>
+              ) : (
+                <div className="space-y-2.5 text-xs">
+                  <div className="rounded-xl border border-teal-200/80 bg-white p-3">
+                    <div className="text-[11px] text-slate-500">
+                      المتبقي المتاح للتغطية
+                    </div>
+                    <div className="mt-0.5 text-lg font-bold tabular-nums text-teal-800">
+                      {effectiveRemaining !== null
+                        ? formatMoney(effectiveRemaining)
+                        : "—"}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
+                      <div className="text-[10px] text-slate-500">رقم الطلب</div>
+                      <div className="mt-0.5 font-bold text-slate-900">
+                        {selectedSor.sor_number}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
+                      <div className="text-[10px] text-slate-500">تاريخ الطلب</div>
+                      <div className="mt-0.5 font-semibold text-slate-900">
+                        {selectedSor.request_date
+                          ? formatDate(selectedSor.request_date)
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
+                      <div className="text-[10px] text-slate-500">إجمالي الطلب</div>
+                      <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
+                        {selectedSor.total_amount !== undefined
+                          ? formatMoney(selectedSor.total_amount)
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
+                      <div className="text-[10px] text-slate-500">مصدر التمويل</div>
+                      <div className="mt-0.5 font-semibold text-slate-900">
+                        {selectedSor.funding_source === "self_funding"
+                          ? "التمويل الذاتي"
+                          : "الخزانة"}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
+                    <div className="text-[10px] text-slate-500">الجهة الفنية</div>
+                    <div className="mt-0.5 font-semibold text-slate-900">
+                      {selectedSor.technical_body_name || "—"}
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
+                    <div className="text-[10px] text-slate-500">الفئة</div>
+                    <div className="mt-0.5 font-semibold text-slate-900">
+                      {resolvedCategoryPath || "—"}
+                    </div>
+                  </div>
+
+                  {selectedSor.contract_description && (
+                    <div className="rounded-lg border border-violet-200 bg-violet-100/60 p-2.5">
+                      <div className="text-[10px] text-violet-700">
+                        رقم / وصف العقد
+                      </div>
+                      <div className="mt-0.5 font-bold text-violet-950">
+                        {selectedSor.contract_description}
+                      </div>
+                    </div>
                   )}
                 </div>
-                <div className="text-xs font-bold tabular-nums text-teal-800">
-                  المتبقي المتاح:{" "}
-                  {effectiveRemaining !== null
-                    ? formatMoney(effectiveRemaining)
-                    : "—"}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                <div>
-                  <div className="text-[11px] text-slate-500">الجهة الفنية</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {selectedSor.technical_body_name || "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500">الفئة</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {resolvedCategoryPath || "—"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500">مصدر التمويل</div>
-                  <div className="mt-0.5 font-semibold text-slate-900">
-                    {selectedSor.funding_source === "self_funding"
-                      ? "التمويل الذاتي"
-                      : "الخزانة"}
-                  </div>
-                </div>
-                <div>
-                  <div className="text-[11px] text-slate-500">
-                    تاريخ الطلب / الإجمالي
-                  </div>
-                  <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
-                    {selectedSor.request_date
-                      ? formatDate(selectedSor.request_date)
-                      : "—"}{" "}
-                    •{" "}
-                    {selectedSor.total_amount !== undefined
-                      ? formatMoney(selectedSor.total_amount)
-                      : "—"}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Section 2: Delivery Note Details & Dates */}
-        <section className="card space-y-4 p-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
-              <Receipt className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                2. بيانات إذن التسليم والتواريخ
-              </h2>
-              <p className="text-xs text-slate-500">
-                رقم الإذن والتواريخ المرتبطة بأمر التوريد ومكان التخزين
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="form-label form-label-required mb-1.5">
-                رقم إذن التسليم المسعّر
-              </label>
-              <input
-                name="pdn_number"
-                type="text"
-                required
-                dir="ltr"
-                value={pdnNumber}
-                onChange={(e) => setPdnNumber(e.target.value)}
-                className={`input-field text-left ${
-                  pdnNumberDuplicateError
-                    ? "border-red-500 focus:border-red-500"
-                    : ""
-                }`}
-                placeholder="مثال: 2026-001"
-              />
-              {pdnNumberDuplicateError && (
-                <p className="mt-1 text-xs font-bold text-red-700" role="alert">
-                  {pdnNumberDuplicateError}
-                </p>
               )}
             </div>
-
-            <div>
-              <label className="form-label form-label-required mb-1.5">
-                تاريخ إذن التسليم
-              </label>
-              <input
-                name="pdn_date"
-                type="date"
-                required
-                dir="ltr"
-                value={pdnDate}
-                onChange={(e) => setPdnDate(e.target.value)}
-                className={`input-field text-left ${
-                  pdnDateError ? "border-red-500 focus:border-red-500" : ""
-                }`}
-              />
-              {pdnDateError && (
-                <p className="mt-1 text-xs font-bold text-red-700" role="alert">
-                  {pdnDateError}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="form-label mb-1.5">تاريخ أمر التوريد</label>
-              <input
-                name="supply_order_date"
-                type="date"
-                dir="ltr"
-                value={supplyOrderDate}
-                onChange={(e) => setSupplyOrderDate(e.target.value)}
-                className={`input-field text-left ${
-                  supplyOrderDateError
-                    ? "border-red-500 focus:border-red-500"
-                    : ""
-                }`}
-              />
-              {supplyOrderDateError && (
-                <p className="mt-1 text-xs font-bold text-red-700" role="alert">
-                  {supplyOrderDateError}
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="form-label mb-1.5">المخزن (اختياري)</label>
-              <SearchableCombobox
-                name="storage_location_id"
-                value={selectedStorageId}
-                selectedOption={selectedStorageOption}
-                options={storageOptions}
-                searchValue={storageSearch}
-                onSearchChange={setStorageSearch}
-                onSelect={(opt) => {
-                  setSelectedStorageId(opt ? opt.id : "");
-                  setStorageSearch("");
-                }}
-                placeholder="ابحث واختر المخزن..."
-                emptyText="لا توجد مخازن مطابقة"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Section 3: Supplier & Financial Amount */}
-        <section className="card space-y-4 p-5">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-              <Building2 className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                3. الشركة الموردة وقيمة الإذن
-              </h2>
-              <p className="text-xs text-slate-500">
-                اختر الشركة المعتمدة وأدخل قيمة الإذن المسعّر بالجنيه المصري
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="form-label form-label-required mb-1.5">
-                اسم الشركة / المورد
-              </label>
-              <SearchableCombobox
-                name="company_id"
-                required
-                value={selectedCompanyId}
-                selectedOption={selectedCompanyOption}
-                options={companyOptions}
-                searchValue={companySearch}
-                onSearchChange={setCompanySearch}
-                onSelect={(opt) => {
-                  setSelectedCompanyId(opt ? opt.id : "");
-                  setCompanySearch("");
-                }}
-                placeholder="اكتب اسم الشركة للاختيار المباشر..."
-                emptyText="لا توجد شركة مطابقة"
-              />
-              {companies.length === 0 && (
-                <p className="mt-1 text-xs text-amber-700">
-                  لا توجد شركات مضافة بعد — يرجى إضافة الشركات من شاشة الشركات والموردين.
-                </p>
-              )}
-            </div>
-
-            <div>
-              <label className="form-label form-label-required mb-1.5">
-                قيمة الإذن (ج.م)
-              </label>
-              <input
-                name="amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                dir="ltr"
-                value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
-                className={`input-field text-left text-base font-bold tabular-nums ${
-                  exceedsRemaining ? "border-red-500 focus:border-red-500" : ""
-                }`}
-                placeholder="0.00"
-              />
-            </div>
-
-            {amountInWords && (
-              <div className="sm:col-span-2 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-xs font-bold text-teal-900">
-                القيمة بالحروف: {amountInWords}
-              </div>
-            )}
-            {exceedsRemaining && (
-              <div className="sm:col-span-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-bold text-red-700">
-                تنبيه: القيمة المدخلة تتجاوز المتبقي على استكمال قيمة الطلب (
-                {formatMoney(effectiveRemaining)})!
-              </div>
-            )}
-          </div>
-
-          {initialData && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-              <label className="mb-1.5 block text-sm font-semibold text-amber-900">
-                سبب التعديل *
-              </label>
-              <textarea
-                name="edit_reason"
-                rows={2}
-                required
-                minLength={3}
-                className="input-field bg-white"
-                placeholder="اذكر سبب تعديل بيانات إذن التسليم (إجباري للرقابة)..."
-              />
-            </div>
-          )}
-        </section>
-
-        <div className="flex items-center justify-end gap-3 pt-1">
-          <Link href={cancelHref} className="btn-secondary">
-            إلغاء
-          </Link>
-          <button
-            type="submit"
-            disabled={
-              isPending ||
-              exceedsRemaining ||
-              Boolean(pdnNumberDuplicateError) ||
-              Boolean(pdnDateError) ||
-              Boolean(supplyOrderDateError)
-            }
-            className="btn-primary px-6"
-          >
-            {isPending ? "جاري الحفظ..." : submitLabel}
-          </button>
+          </aside>
         </div>
       </form>
     </>

@@ -93,11 +93,11 @@ export default async function NewPdnPage({
     : allCats;
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-6xl space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">تسجيل إذن تسليم مسعّر جديد</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-bold text-slate-900">تسجيل إذن تسليم مسعّر جديد</h1>
+          <p className="text-xs text-slate-500">
             ابحث مباشرة عن طلب أمر الإمداد وأكمل بيانات إذن التسليم والشركة الموردة
           </p>
         </div>

@@ -71,17 +71,17 @@ export default async function EditPdnPage({
   const boundAction = updatePdnAction.bind(null, id);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <BackButton fallbackHref={`/pdn/${id}`} />
+    <div className="mx-auto max-w-6xl space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-xl font-bold text-slate-900">
             تعديل إذن التسليم ({pdn.pdn_number})
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             متاح التعديل فقط قبل ارتباط الإذن بأي مدفوعة
           </p>
         </div>
+        <BackButton fallbackHref={`/pdn/${id}`} />
       </div>
 
       <PdnForm

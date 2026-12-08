@@ -32,17 +32,17 @@ export default async function EditSorPage({
   const boundAction = updateSorAction.bind(null, id);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <BackButton fallbackHref={`/sor/${id}`} />
+    <div className="mx-auto max-w-6xl space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">
+          <h1 className="text-xl font-bold text-slate-900">
             تعديل طلب أمر الإمداد ({sor.sor_number})
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             تخضع التعديلات لضوابط قاعدة البيانات (لا يمكن خفض الإجمالي عن الأذون المسجلة)
           </p>
         </div>
+        <BackButton fallbackHref={`/sor/${id}`} />
       </div>
 
       <SorForm
