@@ -34,13 +34,19 @@ const PAYMENT_STATUS_MAP: Record<string, { label: string; cls: string }> = {
   cancelled: { label: "ملغاة", cls: "bg-red-100 text-red-800" },
 };
 
+function normalizeDigits(input: string): string {
+  return input
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
     return NextResponse.json({ results: [] }, { status: 401 });
   }
 
-  const q = (request.nextUrl.searchParams.get("q") || "").trim();
+  const q = normalizeDigits((request.nextUrl.searchParams.get("q") || "").trim());
   if (!q) {
     return NextResponse.json({ results: [] });
   }
@@ -58,11 +64,13 @@ export async function GET(request: NextRequest) {
     supabase
       .from("supply_order_requests")
       .select(
-        "id, sor_number, total_amount, request_date, approved_by_name, technical_bodies(name_ar), categories(name_ar)"
+        "id, sor_number, total_amount, request_date, approved_by_name, payment_type, contract_description, technical_bodies(name_ar), categories(name_ar)"
       )
-      .or(`sor_number.ilike.%${safeQ}%,approved_by_name.ilike.%${safeQ}%`)
-      .order("request_date", { ascending: false })
-      .limit(4),
+      .or(
+        `sor_number.ilike.%${safeQ}%,contract_description.ilike.%${safeQ}%,approved_by_name.ilike.%${safeQ}%`
+      )
+      .order("request_date", { ascending: false, nullsFirst: false })
+      .limit(8),
     supabase
       .from("priced_delivery_notes")
       .select(
@@ -87,16 +95,21 @@ export async function GET(request: NextRequest) {
   const results: InstantSearchItem[] = [];
 
   for (const s of sorRes.data || []) {
+    const isContract = s.payment_type === "advance";
     results.push({
       type: "sor",
-      typeLabel: "طلب إمداد",
+      typeLabel: isContract ? "عقد • سداد مقدم" : "طلب إمداد",
       id: s.id,
       numberLabel: s.sor_number,
       statusLabel: (s as any).categories?.name_ar || "طلب إمداد",
-      statusCls: "bg-purple-100 text-purple-800",
+      statusCls: isContract
+        ? "bg-violet-100 text-violet-900"
+        : "bg-purple-100 text-purple-800",
       dateLabel: formatDate(s.request_date),
       primaryInfo: `الجهة الفنية: ${(s as any).technical_bodies?.name_ar || "—"}`,
-      secondaryInfo: `القيمة: ${formatMoney(s.total_amount)} — المعتمد: ${s.approved_by_name}`,
+      secondaryInfo: `القيمة: ${formatMoney(s.total_amount)}${
+        s.contract_description ? ` — ${s.contract_description}` : ""
+      }`,
       href: `/sor/${s.id}`,
       editHref: canEditSor ? `/sor/${s.id}/edit` : undefined,
     });

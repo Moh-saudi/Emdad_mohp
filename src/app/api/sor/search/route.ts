@@ -3,6 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth-server";
 import { getExpandedUserScope } from "@/lib/scoping";
 
+function normalizeDigits(input: string): string {
+  return input
+    .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+    .replace(/[۰-۹]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)));
+}
+
 export async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   if (!user) {
@@ -10,7 +16,7 @@ export async function GET(request: NextRequest) {
   }
 
   const sp = request.nextUrl.searchParams;
-  const rawQ = (sp.get("q") || "").trim();
+  const rawQ = normalizeDigits((sp.get("q") || "").trim());
   const includeZero = sp.get("include_zero") === "1";
   const limitParam = Number(sp.get("limit") || 25);
   const limit = Number.isFinite(limitParam)
@@ -44,7 +50,7 @@ export async function GET(request: NextRequest) {
       "id, sor_number, technical_body_id, total_amount, remaining_amount, category_id, funding_source, request_date, payment_type, contract_description"
     );
 
-  if (!includeZero) {
+  if (!includeZero && !rawQ) {
     query = query.gt("remaining_amount", 0);
   }
   if (scope.hasBodyScope) {
@@ -63,6 +69,7 @@ export async function GET(request: NextRequest) {
   }
 
   const { data: rows, error } = await query
+    .order("remaining_amount", { ascending: false })
     .order("sor_number", { ascending: true })
     .limit(limit);
 
