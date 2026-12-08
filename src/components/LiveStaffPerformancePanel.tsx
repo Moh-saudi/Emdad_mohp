@@ -66,9 +66,9 @@ export default function LiveStaffPerformancePanel() {
     fetchPerformance(false, false);
     const interval = setInterval(() => {
       if (document.visibilityState === "visible") {
-        fetchPerformance(false, true);
+        fetchPerformance(false, false);
       }
-    }, 30000);
+    }, 120000);
     return () => clearInterval(interval);
   }, [fetchPerformance]);
 
@@ -143,7 +143,7 @@ export default function LiveStaffPerformancePanel() {
                 معدل التسجيل اليومي — {myStats.fullName}
               </h2>
               <p className="text-xs text-slate-500">
-                نسبة تسجيلك اليوم من إجمالي معاملات المنظومة (تحديث تلقائي كل 30 ثانية)
+                نسبة تسجيلك اليوم من إجمالي معاملات المنظومة (تحديث تلقائي كل دقيقتين)
               </p>
             </div>
           </div>

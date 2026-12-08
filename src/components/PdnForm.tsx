@@ -2,7 +2,6 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { CheckCircle2, FileText, Eye, Pencil, Pin, X } from "lucide-react";
 import type { CategoryNode } from "@/components/CascadingCategorySelect";
 import type { PdnFormState } from "@/app/(app)/pdn/actions";
@@ -89,7 +88,6 @@ export default function PdnForm({
   submitLabel,
   cancelHref,
 }: PdnFormProps) {
-  const router = useRouter();
   const [state, formAction, isPending] = useActionState(action, {
     error: null,
     createdSummary: null,
@@ -101,6 +99,9 @@ export default function PdnForm({
     useState<PdnFormState["createdSummary"]>(null);
   const [keepSorOnSave, setKeepSorOnSave] = useState(true);
   const [localAddedPdns, setLocalAddedPdns] = useState<string[]>([]);
+  const [liveRecentPdns, setLiveRecentPdns] = useState<RecentPdnRow[]>(
+    recentPdns || []
+  );
 
   const [pdnNumber, setPdnNumber] = useState(initialData?.pdn_number || "");
 
@@ -147,12 +148,34 @@ export default function PdnForm({
     const summary = state.createdSummary;
     setLastSavedToast(summary);
     setLocalAddedPdns((prev) => [...prev, summary.pdnNumber]);
+    setLiveRecentPdns((prev) => {
+      if (prev.some((r) => r.id === summary.id)) return prev;
+      return [
+        {
+          id: summary.id,
+          pdn_number: summary.pdnNumber,
+          pdn_date: summary.pdnDate,
+          supply_order_date: summary.supplyOrderDate,
+          supplier_name: summary.supplierName,
+          amount: summary.amount,
+          status: "unpaid",
+          sor_id: summary.sorId,
+          sor_number: summary.sorNumber,
+          payment_type: summary.paymentType,
+        },
+        ...prev,
+      ];
+    });
 
     // Update pinned SOR remaining balance immediately if keeping the same SOR
     if (keepSorOnSave && selectedSorCache) {
       const nextRem = Math.max(
         0,
-        Number((Number(selectedSorCache.remaining_amount) - Number(summary.amount)).toFixed(2))
+        Number(
+          (
+            Number(selectedSorCache.remaining_amount) - Number(summary.amount)
+          ).toFixed(2)
+        )
       );
       const updatedSor = { ...selectedSorCache, remaining_amount: nextRem };
       setSelectedSorCache(updatedSor);
@@ -178,7 +201,6 @@ export default function PdnForm({
     setSupplyOrderDate("");
     setAmountInput("");
     setFormKey((k) => k + 1);
-    router.refresh();
 
     setTimeout(() => {
       pdnNumberRef.current?.focus();
@@ -431,8 +453,8 @@ export default function PdnForm({
       : null;
 
   const recentTotalAmount = useMemo(
-    () => (recentPdns || []).reduce((acc, r) => acc + Number(r.amount || 0), 0),
-    [recentPdns]
+    () => liveRecentPdns.reduce((acc, r) => acc + Number(r.amount || 0), 0),
+    [liveRecentPdns]
   );
 
   return (
@@ -841,9 +863,9 @@ export default function PdnForm({
                 أذون التسليم التي سجلتها اليوم
               </h2>
               <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold tabular-nums text-teal-800">
-                {recentPdns.length} إذن
+                {liveRecentPdns.length} إذن
               </span>
-              {recentPdns.length > 0 && (
+              {liveRecentPdns.length > 0 && (
                 <span className="text-xs font-bold tabular-nums text-slate-700">
                   • الإجمالي: {formatMoney(recentTotalAmount)}
                 </span>
@@ -857,7 +879,7 @@ export default function PdnForm({
             </Link>
           </div>
 
-          {recentPdns.length === 0 ? (
+          {liveRecentPdns.length === 0 ? (
             <div className="px-4 py-5 text-center text-xs text-slate-500">
               لم تسجل أي أذون تسليم اليوم بعد — ستظهر هنا فور الحفظ مباشرة (خاصة بحسابك فقط).
             </div>
@@ -876,7 +898,7 @@ export default function PdnForm({
                   </tr>
                 </thead>
                 <tbody>
-                  {recentPdns.map((r) => (
+                  {liveRecentPdns.map((r) => (
                     <tr
                       key={r.id}
                       className={

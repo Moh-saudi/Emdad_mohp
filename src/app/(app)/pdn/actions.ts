@@ -10,10 +10,16 @@ import { moneyToArabicWords } from "@/lib/format";
 export interface PdnFormState {
   error: string | null;
   createdSummary?: {
+    id: string;
     pdnNumber: string;
+    pdnDate: string;
+    supplyOrderDate: string | null;
     supplierName: string;
     amount: number;
     amountInWords: string;
+    sorId: string;
+    sorNumber: string;
+    paymentType: "advance" | "after_supply";
   } | null;
 }
 
@@ -53,7 +59,7 @@ export async function createPdnAction(
   }
 
   const supabase = await createClient();
-  const [{ data: company }, { data: sorRow }] = await Promise.all([
+  const [{ data: company }, { data: sorRow }, { data: loc }] = await Promise.all([
     supabase
       .from("companies")
       .select("id, name_ar")
@@ -61,9 +67,16 @@ export async function createPdnAction(
       .single(),
     supabase
       .from("supply_order_requests")
-      .select("id, request_date")
+      .select("id, sor_number, request_date, payment_type")
       .eq("id", sorId)
       .single(),
+    rawStorageId
+      ? supabase
+          .from("storage_locations")
+          .select("id, name_ar, location_type")
+          .eq("id", rawStorageId)
+          .single()
+      : Promise.resolve({ data: null }),
   ]);
 
   if (!company) {
@@ -88,19 +101,8 @@ export async function createPdnAction(
     };
   }
 
-  let storageLocation: "main" | "branch" | null = null;
-  let storageLocationName: string | null = null;
-  if (rawStorageId) {
-    const { data: loc } = await supabase
-      .from("storage_locations")
-      .select("id, name_ar, location_type")
-      .eq("id", rawStorageId)
-      .single();
-    if (loc) {
-      storageLocation = loc.location_type;
-      storageLocationName = loc.name_ar;
-    }
-  }
+  const storageLocation: "main" | "branch" | null = loc ? loc.location_type : null;
+  const storageLocationName: string | null = loc ? loc.name_ar : null;
 
   const roundedAmount = Number(amount.toFixed(2));
   const amountInWords = moneyToArabicWords(roundedAmount);
@@ -133,16 +135,23 @@ export async function createPdnAction(
   }
 
   revalidatePath("/pdn");
-  revalidatePath("/pdn/new");
   revalidatePath(`/sor/${sorId}`);
   revalidatePath("/");
   return {
     error: null,
     createdSummary: {
+      id: data.id,
       pdnNumber,
+      pdnDate,
+      supplyOrderDate,
       supplierName: company.name_ar,
       amount: roundedAmount,
       amountInWords,
+      sorId,
+      sorNumber: sorRow.sor_number,
+      paymentType: (sorRow.payment_type || "after_supply") as
+        | "advance"
+        | "after_supply",
     },
   };
 }
@@ -189,7 +198,7 @@ export async function updatePdnAction(
   }
 
   const supabase = await createClient();
-  const [{ data: company }, { data: sorRow }] = await Promise.all([
+  const [{ data: company }, { data: sorRow }, { data: loc }] = await Promise.all([
     supabase
       .from("companies")
       .select("id, name_ar")
@@ -197,9 +206,16 @@ export async function updatePdnAction(
       .single(),
     supabase
       .from("supply_order_requests")
-      .select("id, request_date")
+      .select("id, sor_number, request_date, payment_type")
       .eq("id", sorId)
       .single(),
+    rawStorageId
+      ? supabase
+          .from("storage_locations")
+          .select("id, name_ar, location_type")
+          .eq("id", rawStorageId)
+          .single()
+      : Promise.resolve({ data: null }),
   ]);
 
   if (!company) {
@@ -224,19 +240,8 @@ export async function updatePdnAction(
     };
   }
 
-  let storageLocation: "main" | "branch" | null = null;
-  let storageLocationName: string | null = null;
-  if (rawStorageId) {
-    const { data: loc } = await supabase
-      .from("storage_locations")
-      .select("id, name_ar, location_type")
-      .eq("id", rawStorageId)
-      .single();
-    if (loc) {
-      storageLocation = loc.location_type;
-      storageLocationName = loc.name_ar;
-    }
-  }
+  const storageLocation: "main" | "branch" | null = loc ? loc.location_type : null;
+  const storageLocationName: string | null = loc ? loc.name_ar : null;
 
   const roundedAmount = Number(amount.toFixed(2));
   const amountInWords = moneyToArabicWords(roundedAmount);
