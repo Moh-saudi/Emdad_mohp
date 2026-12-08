@@ -14,6 +14,11 @@ export default async function NewPdnPage({
   const { sor_id } = await searchParams;
   const supabase = await createClient();
 
+  const todayCairoDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+  }).format(new Date());
+  const todayStartIso = `${todayCairoDate}T00:00:00+02:00`;
+
   const [
     { data: initialSors },
     { data: requestedSor },
@@ -21,6 +26,7 @@ export default async function NewPdnPage({
     { data: categories },
     { data: companies },
     { data: storageLocations },
+    { data: myTodayPdns },
   ] = await Promise.all([
     supabase
       .from("sor_summary")
@@ -57,7 +63,35 @@ export default async function NewPdnPage({
       .select("id, name_ar, location_type")
       .eq("is_active", true)
       .order("name_ar"),
+    supabase
+      .from("priced_delivery_notes")
+      .select(
+        "id, pdn_number, pdn_date, supply_order_date, supplier_name, amount, status, created_at, sor_id, supply_order_requests(sor_number, payment_type)"
+      )
+      .eq("created_by", user.id)
+      .gte("created_at", todayStartIso)
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
+
+  const recentPdns = (myTodayPdns || []).map((p) => {
+    const sorRel = (p as any).supply_order_requests;
+    const sorInfo = Array.isArray(sorRel) ? sorRel[0] : sorRel;
+    return {
+      id: p.id,
+      pdn_number: p.pdn_number,
+      pdn_date: p.pdn_date,
+      supply_order_date: p.supply_order_date,
+      supplier_name: p.supplier_name,
+      amount: Number(p.amount),
+      status: p.status,
+      sor_id: p.sor_id,
+      sor_number: sorInfo?.sor_number || "—",
+      payment_type: (sorInfo?.payment_type || "after_supply") as
+        | "advance"
+        | "after_supply",
+    };
+  });
 
   const sors = [...(initialSors || [])];
   if (requestedSor && !sors.some((s) => s.id === requestedSor.id)) {
@@ -110,6 +144,7 @@ export default async function NewPdnPage({
         categories={scopedCats}
         companies={companies || []}
         storageLocations={storageLocations || []}
+        recentPdns={recentPdns}
         defaultSorId={sor_id}
         submitLabel="حفظ إذن التسليم"
         cancelHref="/pdn"

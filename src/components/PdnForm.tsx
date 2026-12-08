@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, FileText } from "lucide-react";
+import { CheckCircle2, FileText, Eye, Pencil, Pin, X } from "lucide-react";
 import type { CategoryNode } from "@/components/CascadingCategorySelect";
 import type { PdnFormState } from "@/app/(app)/pdn/actions";
 import SearchableCombobox, {
@@ -35,12 +35,26 @@ export interface StorageLocationOption {
   location_type: "main" | "branch";
 }
 
+export interface RecentPdnRow {
+  id: string;
+  pdn_number: string;
+  pdn_date: string;
+  supply_order_date: string | null;
+  supplier_name: string;
+  amount: number;
+  status: string;
+  sor_id: string;
+  sor_number: string;
+  payment_type: "advance" | "after_supply";
+}
+
 interface PdnFormProps {
   action: (prevState: PdnFormState, formData: FormData) => Promise<PdnFormState>;
   sors: SorOption[];
   categories: CategoryNode[];
   companies: CompanyOption[];
   storageLocations: StorageLocationOption[];
+  recentPdns?: RecentPdnRow[];
   existingPdnNumbers?: string[];
   initialData?: {
     id: string;
@@ -67,6 +81,7 @@ export default function PdnForm({
   categories,
   companies,
   storageLocations,
+  recentPdns,
   existingPdnNumbers = [],
   initialData,
   defaultSorId,
@@ -80,8 +95,11 @@ export default function PdnForm({
     createdSummary: null,
   });
 
+  const pdnNumberRef = useRef<HTMLInputElement>(null);
   const [formKey, setFormKey] = useState(0);
-  const [popupData, setPopupData] = useState<PdnFormState["createdSummary"]>(null);
+  const [lastSavedToast, setLastSavedToast] =
+    useState<PdnFormState["createdSummary"]>(null);
+  const [keepSorOnSave, setKeepSorOnSave] = useState(true);
   const [localAddedPdns, setLocalAddedPdns] = useState<string[]>([]);
 
   const [pdnNumber, setPdnNumber] = useState(initialData?.pdn_number || "");
@@ -124,37 +142,47 @@ export default function PdnForm({
     initialData?.amount !== undefined ? String(initialData.amount) : ""
   );
 
-  const resetForNextPdn = () => {
-    if (popupData?.pdnNumber) {
-      setLocalAddedPdns((prev) => [...prev, popupData.pdnNumber]);
+  useEffect(() => {
+    if (!state.createdSummary) return;
+    const summary = state.createdSummary;
+    setLastSavedToast(summary);
+    setLocalAddedPdns((prev) => [...prev, summary.pdnNumber]);
+
+    // Update pinned SOR remaining balance immediately if keeping the same SOR
+    if (keepSorOnSave && selectedSorCache) {
+      const nextRem = Math.max(
+        0,
+        Number((Number(selectedSorCache.remaining_amount) - Number(summary.amount)).toFixed(2))
+      );
+      const updatedSor = { ...selectedSorCache, remaining_amount: nextRem };
+      setSelectedSorCache(updatedSor);
+      setRemoteSors((prev) =>
+        prev.map((item) => (item.id === updatedSor.id ? updatedSor : item))
+      );
+    } else {
+      setSelectedSorId(defaultSorId || "");
+      setSelectedSorCache(
+        sors.find((s) => s.id === (defaultSorId || "")) || null
+      );
+      setRemoteSors(sors);
+      setSorSearch("");
     }
-    setPopupData(null);
+
     setPdnNumber("");
-    setSorSearch("");
     setCompanySearch("");
     setStorageSearch("");
     setSelectedStorageId("");
     setSelectedCompanyId("");
-    setSelectedSorId(defaultSorId || "");
-    setSelectedSorCache(
-      sors.find((s) => s.id === (defaultSorId || "")) || null
-    );
-    setRemoteSors(sors);
     setRemoteDuplicatePdn(false);
     setPdnDate("");
     setSupplyOrderDate("");
     setAmountInput("");
     setFormKey((k) => k + 1);
     router.refresh();
-  };
 
-  useEffect(() => {
-    if (!state.createdSummary) return;
-    setPopupData(state.createdSummary);
-    const timer = setTimeout(() => {
-      resetForNextPdn();
-    }, 3000);
-    return () => clearTimeout(timer);
+    setTimeout(() => {
+      pdnNumberRef.current?.focus();
+    }, 50);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.createdSummary]);
 
@@ -397,41 +425,38 @@ export default function PdnForm({
     return null;
   }, [selectedSor, pdnDate, supplyOrderDate]);
 
+  const remainingAfterThisPdn =
+    effectiveRemaining !== null && validPositiveAmount
+      ? Number((effectiveRemaining - parsedAmount).toFixed(2))
+      : null;
+
+  const recentTotalAmount = useMemo(
+    () => (recentPdns || []).reduce((acc, r) => acc + Number(r.amount || 0), 0),
+    [recentPdns]
+  );
+
   return (
-    <>
-      {popupData && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs">
-          <div className="animate-fade-up w-full max-w-md space-y-4 rounded-2xl border border-emerald-200 bg-white p-6 text-center shadow-2xl">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <CheckCircle2 className="h-7 w-7" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900">
-              تم حفظ إذن التسليم بنجاح
-            </h3>
-            <p className="text-sm leading-relaxed text-slate-700">
-              تم إضافة إذن رقم{" "}
-              <span className="font-bold text-[#0f4c81]">{popupData.pdnNumber}</span>{" "}
-              من شركة{" "}
-              <span className="font-bold text-slate-900">{popupData.supplierName}</span>{" "}
-              بإجمالي{" "}
-              <span className="font-bold text-emerald-700">
-                {formatMoney(popupData.amount)}
-              </span>
-            </p>
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-900">
-              {popupData.amountInWords}
-            </div>
-            <div className="text-[11px] text-slate-400">
-              سيتم الانتقال تلقائياً لتسجيل إذن جديد خلال 3 ثوانٍ...
-            </div>
-            <button
-              type="button"
-              onClick={resetForNextPdn}
-              className="btn-primary w-full"
-            >
-              تسجيل إذن جديد الآن
-            </button>
+    <div className="space-y-4">
+      {lastSavedToast && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+          <div className="flex flex-wrap items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span className="font-bold">تم حفظ الإذن رقم {lastSavedToast.pdnNumber}</span>
+            <span>— {lastSavedToast.supplierName}</span>
+            <span className="font-bold tabular-nums text-emerald-800">
+              ({formatMoney(lastSavedToast.amount)})
+            </span>
+            <span className="hidden text-emerald-700 sm:inline">
+              • {lastSavedToast.amountInWords}
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => setLastSavedToast(null)}
+            className="rounded p-0.5 text-emerald-700 hover:bg-emerald-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
       )}
 
@@ -484,6 +509,7 @@ export default function PdnForm({
                   رقم إذن التسليم المسعّر
                 </label>
                 <input
+                  ref={pdnNumberRef}
                   name="pdn_number"
                   type="text"
                   required
@@ -631,7 +657,19 @@ export default function PdnForm({
 
             {/* Action Bar inside the card */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-              <div className="text-xs text-slate-500">
+              <div className="flex flex-wrap items-center gap-3 text-xs">
+                {!initialData && (
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 hover:border-teal-500">
+                    <input
+                      type="checkbox"
+                      checked={keepSorOnSave}
+                      onChange={(e) => setKeepSorOnSave(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded text-teal-700"
+                    />
+                    <Pin className="h-3.5 w-3.5 text-teal-700" />
+                    <span>تثبيت نفس طلب الإمداد للإذن التالي</span>
+                  </label>
+                )}
                 {exceedsRemaining ? (
                   <span className="font-bold text-red-700">
                     القيمة تتجاوز المتبقي ({formatMoney(effectiveRemaining)})!
@@ -640,9 +678,7 @@ export default function PdnForm({
                   <span className="font-semibold text-teal-800">
                     {amountInWords}
                   </span>
-                ) : (
-                  <span>أكمل الحقول المطلوبة ثم اضغط حفظ</span>
-                )}
+                ) : null}
               </div>
 
               <div className="flex items-center gap-2">
@@ -704,14 +740,32 @@ export default function PdnForm({
               ) : (
                 <div className="space-y-2.5 text-xs">
                   <div className="rounded-xl border border-teal-200/80 bg-white p-3">
-                    <div className="text-[11px] text-slate-500">
-                      المتبقي المتاح للتغطية
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-slate-500">
+                        المتبقي المتاح للتغطية
+                      </span>
+                      {remainingAfterThisPdn !== null && (
+                        <span
+                          className={`text-[11px] font-bold tabular-nums ${
+                            remainingAfterThisPdn < 0
+                              ? "text-red-700"
+                              : "text-emerald-700"
+                          }`}
+                        >
+                          بعد الإذن: {formatMoney(remainingAfterThisPdn)}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-0.5 text-lg font-bold tabular-nums text-teal-800">
                       {effectiveRemaining !== null
                         ? formatMoney(effectiveRemaining)
                         : "—"}
                     </div>
+                    {effectiveRemaining !== null && effectiveRemaining <= 0 && (
+                      <div className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">
+                        متبقي هذا الطلب يساوي 0 — مكتمل السداد أو قيمته الإجمالية صفر.
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -777,6 +831,114 @@ export default function PdnForm({
           </aside>
         </div>
       </form>
-    </>
+
+      {/* User-Scoped Today's Recorded PDNs Table */}
+      {!initialData && recentPdns !== undefined && (
+        <section className="card overflow-hidden p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900">
+                أذون التسليم التي سجلتها اليوم
+              </h2>
+              <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold tabular-nums text-teal-800">
+                {recentPdns.length} إذن
+              </span>
+              {recentPdns.length > 0 && (
+                <span className="text-xs font-bold tabular-nums text-slate-700">
+                  • الإجمالي: {formatMoney(recentTotalAmount)}
+                </span>
+              )}
+            </div>
+            <Link
+              href="/pdn"
+              className="text-xs font-semibold text-teal-700 hover:underline"
+            >
+              عرض جميع الأذون ←
+            </Link>
+          </div>
+
+          {recentPdns.length === 0 ? (
+            <div className="px-4 py-5 text-center text-xs text-slate-500">
+              لم تسجل أي أذون تسليم اليوم بعد — ستظهر هنا فور الحفظ مباشرة (خاصة بحسابك فقط).
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table-custom text-xs">
+                <thead>
+                  <tr>
+                    <th>رقم الإذن</th>
+                    <th>رقم طلب الإمداد</th>
+                    <th>الشركة / المورد</th>
+                    <th>تاريخ الإذن</th>
+                    <th>تاريخ أمر التوريد</th>
+                    <th>القيمة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentPdns.map((r) => (
+                    <tr
+                      key={r.id}
+                      className={
+                        r.payment_type === "advance"
+                          ? "bg-violet-50/40 hover:bg-violet-50/70"
+                          : undefined
+                      }
+                    >
+                      <td className="font-bold text-[#0f4c81]">{r.pdn_number}</td>
+                      <td>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Link
+                            href={`/sor/${r.sor_id}`}
+                            className="font-semibold text-slate-800 hover:underline"
+                          >
+                            {r.sor_number}
+                          </Link>
+                          {r.payment_type === "advance" && (
+                            <span className="rounded border border-violet-200 bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-900">
+                              عقد
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td>{r.supplier_name}</td>
+                      <td>{formatDate(r.pdn_date)}</td>
+                      <td>
+                        {r.supply_order_date ? formatDate(r.supply_order_date) : "—"}
+                      </td>
+                      <td className="font-bold tabular-nums text-slate-900">
+                        {formatMoney(r.amount)}
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            href={`/pdn/${r.id}`}
+                            className="btn-secondary btn-sm py-1"
+                            title="عرض التفاصيل"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>عرض</span>
+                          </Link>
+                          {r.status === "unpaid" && (
+                            <Link
+                              href={`/pdn/${r.id}/edit`}
+                              className="btn-secondary btn-sm py-1"
+                              title="تعديل"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              <span>تعديل</span>
+                            </Link>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
   );
 }

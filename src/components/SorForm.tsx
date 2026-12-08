@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Eye, Pencil } from "lucide-react";
 import CascadingCategorySelect, {
   type CategoryNode,
 } from "@/components/CascadingCategorySelect";
@@ -9,12 +10,24 @@ import CascadingTechnicalBodySelect, {
   type TechnicalBodyNode,
 } from "@/components/CascadingTechnicalBodySelect";
 import type { SorFormState } from "@/app/(app)/sor/actions";
-import { moneyToArabicWords } from "@/lib/format";
+import { formatDate, formatMoney, moneyToArabicWords } from "@/lib/format";
+
+export interface RecentSorRow {
+  id: string;
+  sor_number: string;
+  technical_body_name: string;
+  category_name: string;
+  total_amount: number;
+  request_date: string | null;
+  payment_type: "advance" | "after_supply";
+  contract_description: string | null;
+}
 
 interface SorFormProps {
   action: (prevState: SorFormState, formData: FormData) => Promise<SorFormState>;
   technicalBodies: TechnicalBodyNode[];
   categories: CategoryNode[];
+  recentSors?: RecentSorRow[];
   existingSorNumbers?: string[];
   initialData?: {
     id: string;
@@ -37,6 +50,7 @@ export default function SorForm({
   action,
   technicalBodies,
   categories,
+  recentSors,
   existingSorNumbers = [],
   initialData,
   submitLabel,
@@ -111,8 +125,14 @@ export default function SorForm({
       ? moneyToArabicWords(Number(parsedAmount.toFixed(2)))
       : "";
 
+  const recentTotalAmount = useMemo(
+    () => (recentSors || []).reduce((acc, r) => acc + Number(r.total_amount || 0), 0),
+    [recentSors]
+  );
+
   return (
-    <form action={formAction} className="card space-y-3.5 p-4">
+    <div className="space-y-4">
+      <form action={formAction} className="card space-y-3.5 p-4">
       {state.error && (
         <div className="alert-error py-2 text-xs" role="alert">
           {state.error}
@@ -346,5 +366,104 @@ export default function SorForm({
         </div>
       </div>
     </form>
+
+      {/* User-Scoped Today's Recorded SORs Table */}
+      {!initialData && recentSors !== undefined && (
+        <section className="card overflow-hidden p-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-bold text-slate-900">
+                طلبات الإمداد التي سجلتها اليوم
+              </h2>
+              <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold tabular-nums text-teal-800">
+                {recentSors.length} طلب
+              </span>
+              {recentSors.length > 0 && (
+                <span className="text-xs font-bold tabular-nums text-slate-700">
+                  • الإجمالي: {formatMoney(recentTotalAmount)}
+                </span>
+              )}
+            </div>
+            <Link
+              href="/sor"
+              className="text-xs font-semibold text-teal-700 hover:underline"
+            >
+              عرض جميع الطلبات ←
+            </Link>
+          </div>
+
+          {recentSors.length === 0 ? (
+            <div className="px-4 py-5 text-center text-xs text-slate-500">
+              لم تسجل أي طلبات إمداد اليوم بعد — ستظهر هنا فور الحفظ مباشرة (خاصة بحسابك فقط).
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table-custom text-xs">
+                <thead>
+                  <tr>
+                    <th>رقم الطلب</th>
+                    <th>طبيعة السداد</th>
+                    <th>الجهة الفنية</th>
+                    <th>الفئة</th>
+                    <th>التاريخ</th>
+                    <th>الإجمالي</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recentSors.map((r) => (
+                    <tr
+                      key={r.id}
+                      className={
+                        r.payment_type === "advance"
+                          ? "bg-violet-50/40 hover:bg-violet-50/70"
+                          : undefined
+                      }
+                    >
+                      <td className="font-bold text-[#0f4c81]">{r.sor_number}</td>
+                      <td>
+                        {r.payment_type === "advance" ? (
+                          <span className="rounded border border-violet-200 bg-violet-100 px-1.5 py-0.5 text-[10px] font-bold text-violet-900">
+                            عقد • سداد مقدم
+                          </span>
+                        ) : (
+                          <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                            سداد بعد التوريد
+                          </span>
+                        )}
+                      </td>
+                      <td>{r.technical_body_name}</td>
+                      <td>{r.category_name}</td>
+                      <td>{r.request_date ? formatDate(r.request_date) : "—"}</td>
+                      <td className="font-bold tabular-nums text-slate-900">
+                        {formatMoney(r.total_amount)}
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1.5">
+                          <Link
+                            href={`/sor/${r.id}`}
+                            className="btn-secondary btn-sm py-1"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>عرض</span>
+                          </Link>
+                          <Link
+                            href={`/sor/${r.id}/edit`}
+                            className="btn-secondary btn-sm py-1"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                            <span>تعديل</span>
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
   );
 }
