@@ -131,6 +131,8 @@ export default function UsersClient({
   const [editPassword, setEditPassword] = useState("");
   const [editBodyIds, setEditBodyIds] = useState<string[]>([]);
   const [editCatIds, setEditCatIds] = useState<string[]>([]);
+  const [editTab, setEditTab] = useState<"basic" | "scope">("basic");
+  const [addTab, setAddTab] = useState<"basic" | "scope">("basic");
   const [sendWaOnEdit, setSendWaOnEdit] = useState(true);
   const [editSuccessMsg, setEditSuccessMsg] = useState<string | null>(null);
   const [lastUpdatedCreds, setLastUpdatedCreds] = useState<{
@@ -299,6 +301,7 @@ export default function UsersClient({
           onClick={() => {
             setPasswordVal(generateStrongPassword());
             setAddCatIds([]);
+            setAddTab("basic");
             setModalOpen(true);
           }}
           className="btn-primary"
@@ -494,9 +497,9 @@ export default function UsersClient({
 
       {/* View / Edit User Modal */}
       {viewUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-          <div className="my-8 w-full max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-6 backdrop-blur-[2px]">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
               <div className="flex items-center gap-2 text-base font-bold text-slate-900">
                 <span>
                   {editMode
@@ -513,32 +516,32 @@ export default function UsersClient({
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
-              {actionError && (
-                <div className="alert-error" role="alert">
-                  {actionError}
-                </div>
-              )}
-              {editSuccessMsg && (
-                <div className="alert-success flex-wrap items-center justify-between">
-                  <span>{editSuccessMsg}</span>
-                  {updatedWaUrl && (
-                    <a
-                      href={updatedWaUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn-success btn-sm"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      <span>إرسال كلمة المرور الجديدة عبر واتساب</span>
-                    </a>
+            {!editMode ? (
+              <>
+                <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+                  {actionError && (
+                    <div className="alert-error" role="alert">
+                      {actionError}
+                    </div>
                   )}
-                </div>
-              )}
+                  {editSuccessMsg && (
+                    <div className="alert-success flex-wrap items-center justify-between">
+                      <span>{editSuccessMsg}</span>
+                      {updatedWaUrl && (
+                        <a
+                          href={updatedWaUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-success btn-sm"
+                        >
+                          <MessageCircle className="h-4 w-4" />
+                          <span>إرسال كلمة المرور الجديدة عبر واتساب</span>
+                        </a>
+                      )}
+                    </div>
+                  )}
 
-              {!editMode ? (
-                <div className="space-y-5">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 text-sm">
+                  <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                     <div>
                       <div className="text-xs text-slate-500">الاسم الكامل</div>
                       <div className="mt-0.5 font-bold text-slate-900">
@@ -672,42 +675,92 @@ export default function UsersClient({
                       </div>
                     </div>
                   </div>
-
-                  <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
-                    <button
-                      type="button"
-                      onClick={() => setViewUser(null)}
-                      className="btn-secondary"
-                    >
-                      إغلاق
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditMode(true);
-                        setEditFullName(viewUser.full_name);
-                        setEditEmail(viewUser.email || "");
-                        setEditPhone(viewUser.phone || "");
-                        setEditPassword("");
-                        setEditBodyIds(
-                          bodiesByUser[viewUser.id] ||
-                            (viewUser.technical_body_id
-                              ? [viewUser.technical_body_id]
-                              : [])
-                        );
-                        setEditCatIds(catsByUser[viewUser.id] || []);
-                      }}
-                      className="btn-primary"
-                    >
-                      <Pencil className="h-4 w-4" />
-                      <span>تعديل البيانات / تغيير كلمة المرور</span>
-                    </button>
-                  </div>
                 </div>
-              ) : (
-                <form onSubmit={handleEditSubmit} className="space-y-4">
-                  <input type="hidden" name="has_scope_fields" value="1" />
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+
+                <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5">
+                  <button
+                    type="button"
+                    onClick={() => setViewUser(null)}
+                    className="btn-secondary"
+                  >
+                    إغلاق
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditMode(true);
+                      setEditTab("basic");
+                      setEditFullName(viewUser.full_name);
+                      setEditEmail(viewUser.email || "");
+                      setEditPhone(viewUser.phone || "");
+                      setEditPassword("");
+                      setEditBodyIds(
+                        bodiesByUser[viewUser.id] ||
+                          (viewUser.technical_body_id
+                            ? [viewUser.technical_body_id]
+                            : [])
+                      );
+                      setEditCatIds(catsByUser[viewUser.id] || []);
+                    }}
+                    className="btn-primary"
+                  >
+                    <Pencil className="h-4 w-4" />
+                    <span>تعديل البيانات / تغيير كلمة المرور</span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <form
+                onSubmit={handleEditSubmit}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                <input type="hidden" name="has_scope_fields" value="1" />
+
+                {/* Modal Tabs */}
+                <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-6 py-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setEditTab("basic")}
+                    className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                      editTab === "basic"
+                        ? "bg-white text-teal-800 shadow-xs ring-1 ring-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    البيانات الأساسية والدور
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditTab("scope")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                      editTab === "scope"
+                        ? "bg-white text-teal-800 shadow-xs ring-1 ring-slate-200"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <span>نطاق العمل (الجهات والفئات)</span>
+                    <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] tabular-nums text-teal-800">
+                      {editBodyIds.length === 0 && editCatIds.length === 0
+                        ? "الكل"
+                        : `${editBodyIds.length} جهة • ${editCatIds.length} فئة`}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto px-6 py-5">
+                  {actionError && (
+                    <div className="alert-error mb-4" role="alert">
+                      {actionError}
+                    </div>
+                  )}
+
+                  <div
+                    className={
+                      editTab === "basic"
+                        ? "grid grid-cols-1 gap-4 sm:grid-cols-2"
+                        : "hidden"
+                    }
+                  >
                     <div>
                       <label className="form-label form-label-required mb-1">
                         الاسم الكامل
@@ -842,12 +895,29 @@ export default function UsersClient({
                         ))}
                       </div>
                     </div>
+                  </div>
 
-                    <div className="sm:col-span-2">
+                  <div
+                    className={editTab === "scope" ? "space-y-5" : "hidden"}
+                  >
+                    <div>
+                      <label className="form-label mb-1.5">
+                        فئات الأصناف التي يعمل عليها (اتركه فارغاً للكل)
+                      </label>
+                      <CategoryScopePicker
+                        categories={categories}
+                        selectedIds={editCatIds}
+                        onChange={setEditCatIds}
+                        inputName="category_ids"
+                        maxHeightClass="max-h-52"
+                      />
+                    </div>
+
+                    <div>
                       <label className="form-label mb-1.5">
                         الجهات الفنية المسكّن عليها (اتركه فارغاً للكل)
                       </label>
-                      <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-300 p-2.5 text-xs">
+                      <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-3 text-xs">
                         {technicalBodies.map((tb) => (
                           <label key={tb.id} className="flex cursor-pointer items-center gap-2">
                             <input
@@ -867,22 +937,10 @@ export default function UsersClient({
                         ))}
                       </div>
                     </div>
-
-                    <div className="sm:col-span-2">
-                      <label className="form-label mb-1.5">
-                        فئات الأصناف التي يعمل عليها (اتركه فارغاً للكل)
-                      </label>
-                      <CategoryScopePicker
-                        categories={categories}
-                        selectedIds={editCatIds}
-                        onChange={setEditCatIds}
-                        inputName="category_ids"
-                        maxHeightClass="max-h-48"
-                      />
-                    </div>
                   </div>
+                </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5">
                     <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
                       <input
                         type="checkbox"
@@ -929,19 +987,18 @@ export default function UsersClient({
                         {isMutating ? "جاري الحفظ..." : "حفظ التعديلات"}
                       </button>
                     </div>
-                  </div>
-                </form>
-              )}
-            </div>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
 
       {/* Add User Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-          <div className="my-8 w-full max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-6 backdrop-blur-[2px]">
+          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
               <div className="flex items-center gap-2 text-base font-bold text-slate-900">
                 <UserPlus className="h-5 w-5 text-teal-700" />
                 <span>إضافة مستخدم جديد</span>
@@ -955,14 +1012,50 @@ export default function UsersClient({
               </button>
             </div>
 
-            <form action={formAction} className="space-y-4 p-6">
-              {(state.error || actionError) && (
-                <div className="alert-error" role="alert">
-                  {state.error || actionError}
-                </div>
-              )}
+            <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+              {/* Add Modal Tabs */}
+              <div className="flex shrink-0 items-center gap-2 border-b border-slate-100 bg-slate-50/60 px-6 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => setAddTab("basic")}
+                  className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                    addTab === "basic"
+                      ? "bg-white text-teal-800 shadow-xs ring-1 ring-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  البيانات الأساسية والدور
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddTab("scope")}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
+                    addTab === "scope"
+                      ? "bg-white text-teal-800 shadow-xs ring-1 ring-slate-200"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <span>نطاق العمل (الجهات والفئات)</span>
+                  <span className="rounded-md bg-teal-50 px-1.5 py-0.5 text-[10px] tabular-nums text-teal-800">
+                    {addCatIds.length === 0 ? "الكل" : `${addCatIds.length} فئة`}
+                  </span>
+                </button>
+              </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex-1 overflow-y-auto px-6 py-5">
+                {(state.error || actionError) && (
+                  <div className="alert-error mb-4" role="alert">
+                    {state.error || actionError}
+                  </div>
+                )}
+
+                <div
+                  className={
+                    addTab === "basic"
+                      ? "grid grid-cols-1 gap-4 sm:grid-cols-2"
+                      : "hidden"
+                  }
+                >
                 <div>
                   <label className="form-label form-label-required mb-1">
                     الاسم الكامل
@@ -1077,45 +1170,11 @@ export default function UsersClient({
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="form-label mb-1">
-                    تسكين الجهات الفنية (اختياري — اتركه فارغاً للكل)
-                  </label>
-                  <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-300 p-2.5 text-xs">
-                    {technicalBodies.map((tb) => (
-                      <label key={tb.id} className="flex cursor-pointer items-center gap-2">
-                        <input
-                          type="checkbox"
-                          name="technical_body_ids"
-                          value={tb.id}
-                          className="h-4 w-4 rounded text-teal-700"
-                        />
-                        <span>
-                          [{TECHNICAL_BODY_LEVEL_LABELS[tb.body_level]}] {tb.name_ar}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="form-label mb-1">
-                    تسكين فئات الأصناف (اختياري — اتركه فارغاً للكل)
-                  </label>
-                  <CategoryScopePicker
-                    categories={categories}
-                    selectedIds={addCatIds}
-                    onChange={setAddCatIds}
-                    inputName="category_ids"
-                    maxHeightClass="max-h-44"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="form-label mb-1">
-                    صلاحيات تفصيلية إضافية (اختياري)
-                  </label>
-                  <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-300 p-2.5 text-xs sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <label className="form-label mb-1">
+                      صلاحيات تفصيلية إضافية (اختياري)
+                    </label>
+                    <div className="grid grid-cols-1 gap-2 rounded-lg border border-slate-300 p-2.5 text-xs sm:grid-cols-2">
                     {CUSTOM_PERMISSION_OPTIONS.map((opt) => (
                       <label key={opt.key} className="flex cursor-pointer items-center gap-2">
                         <input
@@ -1131,7 +1190,44 @@ export default function UsersClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                <div className={addTab === "scope" ? "space-y-5" : "hidden"}>
+                  <div>
+                    <label className="form-label mb-1.5">
+                      فئات الأصناف التي يعمل عليها (اختياري — اتركه فارغاً للكل)
+                    </label>
+                    <CategoryScopePicker
+                      categories={categories}
+                      selectedIds={addCatIds}
+                      onChange={setAddCatIds}
+                      inputName="category_ids"
+                      maxHeightClass="max-h-52"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label mb-1.5">
+                      تسكين الجهات الفنية (اختياري — اتركه فارغاً للكل)
+                    </label>
+                    <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-3 text-xs">
+                      {technicalBodies.map((tb) => (
+                        <label key={tb.id} className="flex cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            name="technical_body_ids"
+                            value={tb.id}
+                            className="h-4 w-4 rounded text-teal-700"
+                          />
+                          <span>
+                            [{TECHNICAL_BODY_LEVEL_LABELS[tb.body_level]}] {tb.name_ar}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
                   <input
                     type="checkbox"
@@ -1166,12 +1262,12 @@ export default function UsersClient({
 
       {/* Edit Scope Modal */}
       {scopeUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-6 backdrop-blur-[2px]">
           <form
             onSubmit={handleSaveScope}
-            className="my-8 w-full max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
                   تسكين الجهات والفئات: {scopeUser.full_name}
@@ -1192,16 +1288,27 @@ export default function UsersClient({
               </button>
             </div>
 
-            {actionError && (
-              <div className="alert-error" role="alert">
-                {actionError}
-              </div>
-            )}
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              {actionError && (
+                <div className="alert-error" role="alert">
+                  {actionError}
+                </div>
+              )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <div className="form-label mb-1.5">فئات الأصناف المسكّن عليها</div>
+                <CategoryScopePicker
+                  categories={categories}
+                  selectedIds={selectedScopeCats}
+                  onChange={setSelectedScopeCats}
+                  inputName=""
+                  maxHeightClass="max-h-52"
+                />
+              </div>
+
               <div>
                 <div className="form-label mb-1.5">الجهات الفنية المسكّن عليها</div>
-                <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-slate-300 p-3 text-xs">
+                <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-3 text-xs">
                   {technicalBodies.map((tb) => (
                     <label key={tb.id} className="flex cursor-pointer items-center gap-2">
                       <input
@@ -1219,20 +1326,9 @@ export default function UsersClient({
                   ))}
                 </div>
               </div>
-
-              <div>
-                <div className="form-label mb-1.5">فئات الأصناف المسكّن عليها</div>
-                <CategoryScopePicker
-                  categories={categories}
-                  selectedIds={selectedScopeCats}
-                  onChange={setSelectedScopeCats}
-                  inputName=""
-                  maxHeightClass="max-h-56"
-                />
-              </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
+            <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-3.5">
               <button
                 type="button"
                 onClick={() => setScopeUser(null)}

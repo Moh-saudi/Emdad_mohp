@@ -6,7 +6,7 @@ applyTo:
   - **/*.bench.test.ts
   - **/*.solo.test.ts
   - **/src/**/*.test.ts
-deployedAt: "2026-12-08T13:54:25.518Z"
+deployedAt: "2026-12-08T14:04:10.322Z"
 ---
 
 # vitest-extension-testing
