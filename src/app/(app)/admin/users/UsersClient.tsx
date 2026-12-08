@@ -186,8 +186,7 @@ export default function UsersClient({
   };
 
   const openScopeModal = (u: UserRow) => {
-    const initialBodies =
-      bodiesByUser[u.id] || (u.technical_body_id ? [u.technical_body_id] : []);
+    const initialBodies = bodiesByUser[u.id] || [];
     const initialCats = catsByUser[u.id] || [];
     setSelectedScopeBodies(initialBodies);
     setSelectedScopeCats(initialCats);
@@ -388,9 +387,7 @@ export default function UsersClient({
             ) : (
               filteredUsers.map((u) => {
                 const isSelf = u.id === currentUserId;
-                const uBodies =
-                  bodiesByUser[u.id] ||
-                  (u.technical_body_id ? [u.technical_body_id] : []);
+                const uBodies = bodiesByUser[u.id] || [];
                 const uCats = catsByUser[u.id] || [];
 
                 return (
@@ -759,12 +756,7 @@ export default function UsersClient({
                       setEditEmail(viewUser.email || "");
                       setEditPhone(viewUser.phone || "");
                       setEditPassword("");
-                      setEditBodyIds(
-                        bodiesByUser[viewUser.id] ||
-                          (viewUser.technical_body_id
-                            ? [viewUser.technical_body_id]
-                            : [])
-                      );
+                      setEditBodyIds(bodiesByUser[viewUser.id] || []);
                       setEditCatIds(catsByUser[viewUser.id] || []);
                     }}
                     className="btn-primary"

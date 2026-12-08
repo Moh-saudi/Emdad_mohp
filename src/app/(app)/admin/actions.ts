@@ -652,11 +652,6 @@ export async function updateUserScopeAction(
     if (error) return { error: parseSupabaseError(error) };
   }
 
-  await adminClient
-    .from("profiles")
-    .update({ technical_body_id: technicalBodyIds[0] || null })
-    .eq("id", targetUserId);
-
   revalidatePath("/admin/users");
   return { error: null };
 }

@@ -49,9 +49,6 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   if (!profile || !profile.is_active) return null;
 
   const bodyIds = (userBodies || []).map((r) => r.technical_body_id);
-  if (profile.technical_body_id && !bodyIds.includes(profile.technical_body_id)) {
-    bodyIds.push(profile.technical_body_id);
-  }
 
   return {
     id: profile.id,
