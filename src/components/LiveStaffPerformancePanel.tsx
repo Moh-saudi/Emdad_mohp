@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Activity, RefreshCw, Users, Award, TrendingUp } from "lucide-react";
 import type {
   StaffPerformancePayload,
@@ -32,32 +33,41 @@ function getRowAmount(row: StaffPerformanceRow, period: PeriodKey): number {
 }
 
 export default function LiveStaffPerformancePanel() {
+  const router = useRouter();
   const [data, setData] = useState<StaffPerformancePayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [period, setPeriod] = useState<PeriodKey>("today");
 
-  const fetchPerformance = useCallback(async (isManual = false) => {
-    if (isManual) setRefreshing(true);
-    try {
-      const res = await fetch("/api/dashboard/staff-performance", {
-        cache: "no-store",
-      });
-      if (!res.ok) return;
-      const json: StaffPerformancePayload = await res.json();
-      setData(json);
-    } catch {
-      // ignore transient network error
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const fetchPerformance = useCallback(
+    async (isManual = false, refreshWholeDashboard = false) => {
+      if (isManual) setRefreshing(true);
+      try {
+        const res = await fetch("/api/dashboard/staff-performance", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json: StaffPerformancePayload = await res.json();
+        setData(json);
+        if (refreshWholeDashboard) {
+          router.refresh();
+        }
+      } catch {
+        // ignore transient network error
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [router]
+  );
 
   useEffect(() => {
-    fetchPerformance(false);
+    fetchPerformance(false, false);
     const interval = setInterval(() => {
-      fetchPerformance(false);
+      if (document.visibilityState === "visible") {
+        fetchPerformance(false, true);
+      }
     }, 30000);
     return () => clearInterval(interval);
   }, [fetchPerformance]);
@@ -145,7 +155,7 @@ export default function LiveStaffPerformancePanel() {
             </span>
             <button
               type="button"
-              onClick={() => fetchPerformance(true)}
+              onClick={() => fetchPerformance(true, true)}
               disabled={refreshing}
               className="btn-secondary btn-sm py-1"
               title="تحديث البيانات الآن"

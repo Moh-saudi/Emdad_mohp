@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   FileText,
@@ -82,6 +82,7 @@ interface AnimatedBentoDashboardProps {
   donutCenterLabel: string;
   majorCategories: MajorCategoryItem[];
   kpis: BentoKpiItem[];
+  afterHero?: ReactNode;
 }
 
 function CountUpValue({
@@ -156,6 +157,7 @@ export default function AnimatedBentoDashboard({
   donutCenterLabel,
   majorCategories,
   kpis,
+  afterHero,
 }: AnimatedBentoDashboardProps) {
   const [range, setRange] = useState<3 | 6 | 12>(6);
   const [metric, setMetric] = useState<"sorAmount" | "pdnAmount" | "paidAmount">(
@@ -253,6 +255,8 @@ export default function AnimatedBentoDashboard({
           </div>
         </div>
       </div>
+
+      {afterHero}
 
       {/* Top Bento Row: Bar Chart (2 cols) + Donut Chart (1 col) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

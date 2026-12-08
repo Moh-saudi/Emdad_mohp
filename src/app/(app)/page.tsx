@@ -681,8 +681,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   return (
     <div className="space-y-6">
-      <LiveStaffPerformancePanel />
-
       <AnimatedBentoDashboard
         userName={user.fullName}
         roleLabel={ROLE_LABELS[role]}
@@ -697,6 +695,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         donutCenterLabel="الإجمالي"
         majorCategories={majorCategoryRows}
         kpis={bentoKpis}
+        afterHero={<LiveStaffPerformancePanel />}
       />
 
       {/* Filters */}
