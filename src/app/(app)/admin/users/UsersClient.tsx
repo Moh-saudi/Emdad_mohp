@@ -28,6 +28,9 @@ import {
   TECHNICAL_BODY_LEVEL_LABELS,
   type TechnicalBodyLevel,
 } from "@/lib/org-levels";
+import CategoryScopePicker, {
+  type ScopeCategoryNode,
+} from "@/components/CategoryScopePicker";
 
 interface UserRow {
   id: string;
@@ -49,8 +52,10 @@ interface TechnicalBody {
   body_level: TechnicalBodyLevel;
 }
 
-interface CategoryItem {
+interface CategoryItem extends ScopeCategoryNode {
   id: string;
+  parent_id: string | null;
+  code?: string | null;
   name_ar: string;
 }
 
@@ -114,6 +119,7 @@ export default function UsersClient({
   const [addFullName, setAddFullName] = useState("");
   const [addEmail, setAddEmail] = useState("");
   const [addPhone, setAddPhone] = useState("");
+  const [addCatIds, setAddCatIds] = useState<string[]>([]);
   const [sendWaOnAdd, setSendWaOnAdd] = useState(true);
 
   const [viewUser, setViewUser] = useState<UserRow | null>(null);
@@ -123,6 +129,8 @@ export default function UsersClient({
   const [editEmail, setEditEmail] = useState("");
   const [editPhone, setEditPhone] = useState("");
   const [editPassword, setEditPassword] = useState("");
+  const [editBodyIds, setEditBodyIds] = useState<string[]>([]);
+  const [editCatIds, setEditCatIds] = useState<string[]>([]);
   const [sendWaOnEdit, setSendWaOnEdit] = useState(true);
   const [editSuccessMsg, setEditSuccessMsg] = useState<string | null>(null);
   const [lastUpdatedCreds, setLastUpdatedCreds] = useState<{
@@ -290,6 +298,7 @@ export default function UsersClient({
           type="button"
           onClick={() => {
             setPasswordVal(generateStrongPassword());
+            setAddCatIds([]);
             setModalOpen(true);
           }}
           className="btn-primary"
@@ -486,7 +495,7 @@ export default function UsersClient({
       {/* View / Edit User Modal */}
       {viewUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-          <div className="my-8 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="my-8 w-full max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div className="flex items-center gap-2 text-base font-bold text-slate-900">
                 <span>
@@ -570,6 +579,48 @@ export default function UsersClient({
                           : "غير محدد"}
                       </div>
                     </div>
+                    <div>
+                      <div className="text-xs text-slate-500">
+                        الجهات الفنية المسكّن عليها
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {(bodiesByUser[viewUser.id] || []).length === 0 ? (
+                          <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800">
+                            كل الجهات متاحة
+                          </span>
+                        ) : (
+                          (bodiesByUser[viewUser.id] || []).map((id) => (
+                            <span
+                              key={id}
+                              className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs font-semibold text-slate-800"
+                            >
+                              {bodyMap.get(id) || id}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-xs text-slate-500">
+                        الفئات التي يعمل عليها
+                      </div>
+                      <div className="mt-1 flex flex-wrap gap-1.5">
+                        {(catsByUser[viewUser.id] || []).length === 0 ? (
+                          <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-800">
+                            كل الفئات متاحة
+                          </span>
+                        ) : (
+                          (catsByUser[viewUser.id] || []).map((id) => (
+                            <span
+                              key={id}
+                              className="rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-900"
+                            >
+                              {catMap.get(id) || id}
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </div>
                     <div className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                       <div className="flex items-center justify-between gap-2">
                         <div>
@@ -638,6 +689,13 @@ export default function UsersClient({
                         setEditEmail(viewUser.email || "");
                         setEditPhone(viewUser.phone || "");
                         setEditPassword("");
+                        setEditBodyIds(
+                          bodiesByUser[viewUser.id] ||
+                            (viewUser.technical_body_id
+                              ? [viewUser.technical_body_id]
+                              : [])
+                        );
+                        setEditCatIds(catsByUser[viewUser.id] || []);
                       }}
                       className="btn-primary"
                     >
@@ -648,6 +706,7 @@ export default function UsersClient({
                 </div>
               ) : (
                 <form onSubmit={handleEditSubmit} className="space-y-4">
+                  <input type="hidden" name="has_scope_fields" value="1" />
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="form-label form-label-required mb-1">
@@ -783,6 +842,44 @@ export default function UsersClient({
                         ))}
                       </div>
                     </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="form-label mb-1.5">
+                        الجهات الفنية المسكّن عليها (اتركه فارغاً للكل)
+                      </label>
+                      <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-300 p-2.5 text-xs">
+                        {technicalBodies.map((tb) => (
+                          <label key={tb.id} className="flex cursor-pointer items-center gap-2">
+                            <input
+                              type="checkbox"
+                              name="technical_body_ids"
+                              value={tb.id}
+                              checked={editBodyIds.includes(tb.id)}
+                              onChange={() =>
+                                toggleItem(editBodyIds, setEditBodyIds, tb.id)
+                              }
+                              className="h-4 w-4 rounded text-teal-700"
+                            />
+                            <span>
+                              [{TECHNICAL_BODY_LEVEL_LABELS[tb.body_level]}] {tb.name_ar}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="form-label mb-1.5">
+                        فئات الأصناف التي يعمل عليها (اتركه فارغاً للكل)
+                      </label>
+                      <CategoryScopePicker
+                        categories={categories}
+                        selectedIds={editCatIds}
+                        onChange={setEditCatIds}
+                        inputName="category_ids"
+                        maxHeightClass="max-h-48"
+                      />
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
@@ -843,7 +940,7 @@ export default function UsersClient({
       {/* Add User Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
-          <div className="my-8 w-full max-w-2xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div className="my-8 w-full max-w-3xl rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
               <div className="flex items-center gap-2 text-base font-bold text-slate-900">
                 <UserPlus className="h-5 w-5 text-teal-700" />
@@ -980,7 +1077,7 @@ export default function UsersClient({
                   />
                 </div>
 
-                <div>
+                <div className="sm:col-span-2">
                   <label className="form-label mb-1">
                     تسكين الجهات الفنية (اختياري — اتركه فارغاً للكل)
                   </label>
@@ -1001,23 +1098,17 @@ export default function UsersClient({
                   </div>
                 </div>
 
-                <div>
+                <div className="sm:col-span-2">
                   <label className="form-label mb-1">
                     تسكين فئات الأصناف (اختياري — اتركه فارغاً للكل)
                   </label>
-                  <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-lg border border-slate-300 p-2.5 text-xs">
-                    {categories.map((cat) => (
-                      <label key={cat.id} className="flex cursor-pointer items-center gap-2">
-                        <input
-                          type="checkbox"
-                          name="category_ids"
-                          value={cat.id}
-                          className="h-4 w-4 rounded text-teal-700"
-                        />
-                        <span>{cat.name_ar}</span>
-                      </label>
-                    ))}
-                  </div>
+                  <CategoryScopePicker
+                    categories={categories}
+                    selectedIds={addCatIds}
+                    onChange={setAddCatIds}
+                    inputName="category_ids"
+                    maxHeightClass="max-h-44"
+                  />
                 </div>
 
                 <div className="sm:col-span-2">
@@ -1075,10 +1166,10 @@ export default function UsersClient({
 
       {/* Edit Scope Modal */}
       {scopeUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4">
           <form
             onSubmit={handleSaveScope}
-            className="w-full max-w-2xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+            className="my-8 w-full max-w-3xl space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -1131,21 +1222,13 @@ export default function UsersClient({
 
               <div>
                 <div className="form-label mb-1.5">فئات الأصناف المسكّن عليها</div>
-                <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border border-slate-300 p-3 text-xs">
-                  {categories.map((cat) => (
-                    <label key={cat.id} className="flex cursor-pointer items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedScopeCats.includes(cat.id)}
-                        onChange={() =>
-                          toggleItem(selectedScopeCats, setSelectedScopeCats, cat.id)
-                        }
-                        className="h-4 w-4 rounded text-teal-700"
-                      />
-                      <span>{cat.name_ar}</span>
-                    </label>
-                  ))}
-                </div>
+                <CategoryScopePicker
+                  categories={categories}
+                  selectedIds={selectedScopeCats}
+                  onChange={setSelectedScopeCats}
+                  inputName=""
+                  maxHeightClass="max-h-56"
+                />
               </div>
             </div>
 

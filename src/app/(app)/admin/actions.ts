@@ -480,6 +480,15 @@ export async function updateUserDetailsAction(
     .getAll("custom_permissions")
     .map((v) => String(v).trim())
     .filter(Boolean);
+  const hasScopeFields = formData.get("has_scope_fields") === "1";
+  const technicalBodyIds = formData
+    .getAll("technical_body_ids")
+    .map((v) => String(v).trim())
+    .filter(Boolean);
+  const categoryIds = formData
+    .getAll("category_ids")
+    .map((v) => String(v).trim())
+    .filter(Boolean);
 
   if (!fullName) {
     return { error: "الاسم الكامل مطلوب" };
@@ -565,6 +574,41 @@ export async function updateUserDetailsAction(
     .eq("id", targetUserId);
 
   if (error) return { error: parseSupabaseError(error) };
+
+  if (hasScopeFields) {
+    await adminClient
+      .from("user_technical_bodies")
+      .delete()
+      .eq("user_id", targetUserId);
+    await adminClient
+      .from("user_categories")
+      .delete()
+      .eq("user_id", targetUserId);
+
+    if (technicalBodyIds.length > 0) {
+      const { error: tbErr } = await adminClient
+        .from("user_technical_bodies")
+        .insert(
+          technicalBodyIds.map((tbId) => ({
+            user_id: targetUserId,
+            technical_body_id: tbId,
+          }))
+        );
+      if (tbErr) return { error: parseSupabaseError(tbErr) };
+    }
+
+    if (categoryIds.length > 0) {
+      const { error: catErr } = await adminClient
+        .from("user_categories")
+        .insert(
+          categoryIds.map((catId) => ({
+            user_id: targetUserId,
+            category_id: catId,
+          }))
+        );
+      if (catErr) return { error: parseSupabaseError(catErr) };
+    }
+  }
 
   revalidatePath("/admin/users");
   return { error: null };

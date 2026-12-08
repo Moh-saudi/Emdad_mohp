@@ -20,7 +20,7 @@ export default async function UsersPage() {
     supabase.from("profiles").select("*").order("full_name"),
     adminClient.auth.admin.listUsers({ perPage: 1000 }),
     supabase.from("technical_bodies").select("id, name_ar, body_level").order("name_ar"),
-    supabase.from("categories").select("id, name_ar").order("name_ar"),
+    supabase.from("categories").select("id, parent_id, code, name_ar").order("name_ar"),
     supabase.from("user_technical_bodies").select("user_id, technical_body_id"),
     supabase.from("user_categories").select("user_id, category_id"),
   ]);
