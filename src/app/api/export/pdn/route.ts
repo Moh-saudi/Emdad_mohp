@@ -105,6 +105,12 @@ export async function GET(request: NextRequest) {
       "الفئة": catMap.get(r.category_id) || "",
       "تاريخ أمر التوريد": r.supply_order_date,
       "القيمة": Number(r.amount),
+      "حالة التجاوز عن الطلب": (r as any).exceeds_sor_with_upa
+        ? "تجاوز قيمة الطلب + 7% هيئة الشراء"
+        : (r as any).exceeds_sor_base
+        ? "ضمن هامش 7% رسوم هيئة الشراء"
+        : "ضمن القيمة الأساسية",
+      "قيمة التجاوز فوق 7%": Number((r as any).overage_amount || 0),
       "الحالة": STATUS_AR[r.status] || r.status,
       "رقم المدفوعة": r.payment_id ? payMap.get(r.payment_id) || "" : "",
     };

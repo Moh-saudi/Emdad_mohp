@@ -4,14 +4,14 @@
     "UserPromptSubmit": [
       {
         "type": "command",
-        "powershell": "$body = [Console]::In.ReadToEnd(); try { Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:52395/hook/prompt-context?agent=copilot&cwd=d%3A%5Cemdad-system' -Method POST -Headers @{ 'Content-Type' = 'application/json' } -Body $body | Out-Null } catch { }",
+        "powershell": "$body = [Console]::In.ReadToEnd(); try { Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:56252/hook/prompt-context?agent=copilot&cwd=d%3A%5Cemdad-system' -Method POST -Headers @{ 'Content-Type' = 'application/json' } -Body $body | Out-Null } catch { }",
         "timeoutSec": 8
       }
     ],
     "userPromptSubmitted": [
       {
         "type": "command",
-        "powershell": "$body = [Console]::In.ReadToEnd(); try { Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:52395/hook/prompt-context?agent=copilot&cwd=d%3A%5Cemdad-system' -Method POST -Headers @{ 'Content-Type' = 'application/json' } -Body $body | Out-Null } catch { }",
+        "powershell": "$body = [Console]::In.ReadToEnd(); try { Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:56252/hook/prompt-context?agent=copilot&cwd=d%3A%5Cemdad-system' -Method POST -Headers @{ 'Content-Type' = 'application/json' } -Body $body | Out-Null } catch { }",
         "timeoutSec": 8
       }
     ]

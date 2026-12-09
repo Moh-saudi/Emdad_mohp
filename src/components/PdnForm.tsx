@@ -45,6 +45,8 @@ export interface RecentPdnRow {
   sor_id: string;
   sor_number: string;
   payment_type: "advance" | "after_supply";
+  exceeds_sor_base?: boolean;
+  exceeds_sor_with_upa?: boolean;
 }
 
 interface PdnFormProps {
@@ -162,6 +164,8 @@ export default function PdnForm({
           sor_id: summary.sorId,
           sor_number: summary.sorNumber,
           payment_type: summary.paymentType,
+          exceeds_sor_base: summary.exceedsSorBase,
+          exceeds_sor_with_upa: summary.exceedsSorWithUpa,
         },
         ...prev,
       ];
@@ -169,13 +173,10 @@ export default function PdnForm({
 
     // Update pinned SOR remaining balance immediately if keeping the same SOR
     if (keepSorOnSave && selectedSorCache) {
-      const nextRem = Math.max(
-        0,
-        Number(
-          (
-            Number(selectedSorCache.remaining_amount) - Number(summary.amount)
-          ).toFixed(2)
-        )
+      const nextRem = Number(
+        (
+          Number(selectedSorCache.remaining_amount) - Number(summary.amount)
+        ).toFixed(2)
       );
       const updatedSor = { ...selectedSorCache, remaining_amount: nextRem };
       setSelectedSorCache(updatedSor);
@@ -391,15 +392,31 @@ export default function PdnForm({
     return parts.join(" ← ");
   }, [effectiveCategoryId, categoryNameMap]);
 
+  const baseTotal = selectedSor ? Number(selectedSor.total_amount || 0) : 0;
+  const upaFeeAmount = Number((baseTotal * 0.07).toFixed(2));
+  const totalWithUpa = Number((baseTotal * 1.07).toFixed(2));
+  const effectiveRemainingWithUpa =
+    effectiveRemaining !== null
+      ? Number((effectiveRemaining + upaFeeAmount).toFixed(2))
+      : null;
+
   const parsedAmount = parseFloat(amountInput);
   const validPositiveAmount = Number.isFinite(parsedAmount) && parsedAmount > 0;
   const amountInWords = validPositiveAmount
     ? moneyToArabicWords(Number(parsedAmount.toFixed(2)))
     : "";
-  const exceedsRemaining =
+  const exceedsBase =
     effectiveRemaining !== null &&
     validPositiveAmount &&
     parsedAmount > effectiveRemaining;
+  const exceedsWithUpa =
+    effectiveRemainingWithUpa !== null &&
+    validPositiveAmount &&
+    parsedAmount > effectiveRemainingWithUpa;
+  const overageBeyondUpa =
+    exceedsWithUpa && effectiveRemainingWithUpa !== null
+      ? Number((parsedAmount - effectiveRemainingWithUpa).toFixed(2))
+      : 0;
 
   const existingPdnSet = useMemo(() => {
     const s = new Set<string>();
@@ -448,8 +465,8 @@ export default function PdnForm({
   }, [selectedSor, pdnDate, supplyOrderDate]);
 
   const remainingAfterThisPdn =
-    effectiveRemaining !== null && validPositiveAmount
-      ? Number((effectiveRemaining - parsedAmount).toFixed(2))
+    effectiveRemainingWithUpa !== null && validPositiveAmount
+      ? Number((effectiveRemainingWithUpa - parsedAmount).toFixed(2))
       : null;
 
   const recentTotalAmount = useMemo(
@@ -654,7 +671,11 @@ export default function PdnForm({
                   value={amountInput}
                   onChange={(e) => setAmountInput(e.target.value)}
                   className={`input-field text-left text-base font-bold tabular-nums ${
-                    exceedsRemaining ? "border-red-500 focus:border-red-500" : ""
+                    exceedsWithUpa
+                      ? "border-rose-500 bg-rose-50/40 focus:border-rose-600"
+                      : exceedsBase
+                      ? "border-amber-500 bg-amber-50/40 focus:border-amber-600"
+                      : ""
                   }`}
                   placeholder="0.00"
                 />
@@ -692,9 +713,13 @@ export default function PdnForm({
                     <span>تثبيت نفس طلب الإمداد للإذن التالي</span>
                   </label>
                 )}
-                {exceedsRemaining ? (
-                  <span className="font-bold text-red-700">
-                    القيمة تتجاوز المتبقي ({formatMoney(effectiveRemaining)})!
+                {exceedsWithUpa ? (
+                  <span className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-bold text-rose-800">
+                    تجاوز قيمة الطلب + 7% هيئة الشراء بمقدار {formatMoney(overageBeyondUpa)} (سيُحفظ مع علامة تجاوز)
+                  </span>
+                ) : exceedsBase ? (
+                  <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 font-bold text-amber-900">
+                    تجاوز القيمة الأساسية ضمن هامش 7% رسوم هيئة الشراء (سيُحفظ مع التمييز)
                   </span>
                 ) : amountInWords ? (
                   <span className="font-semibold text-teal-800">
@@ -711,7 +736,6 @@ export default function PdnForm({
                   type="submit"
                   disabled={
                     isPending ||
-                    exceedsRemaining ||
                     Boolean(pdnNumberDuplicateError) ||
                     Boolean(pdnDateError) ||
                     Boolean(supplyOrderDateError)
@@ -764,13 +788,13 @@ export default function PdnForm({
                   <div className="rounded-xl border border-teal-200/80 bg-white p-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] text-slate-500">
-                        المتبقي المتاح للتغطية
+                        المتبقي المتاح (شامل 7% هيئة الشراء)
                       </span>
                       {remainingAfterThisPdn !== null && (
                         <span
                           className={`text-[11px] font-bold tabular-nums ${
                             remainingAfterThisPdn < 0
-                              ? "text-red-700"
+                              ? "text-rose-700"
                               : "text-emerald-700"
                           }`}
                         >
@@ -778,14 +802,36 @@ export default function PdnForm({
                         </span>
                       )}
                     </div>
-                    <div className="mt-0.5 text-lg font-bold tabular-nums text-teal-800">
-                      {effectiveRemaining !== null
-                        ? formatMoney(effectiveRemaining)
+                    <div
+                      className={`mt-0.5 text-lg font-bold tabular-nums ${
+                        effectiveRemainingWithUpa !== null && effectiveRemainingWithUpa < 0
+                          ? "text-rose-700"
+                          : "text-teal-800"
+                      }`}
+                    >
+                      {effectiveRemainingWithUpa !== null
+                        ? formatMoney(effectiveRemainingWithUpa)
                         : "—"}
                     </div>
-                    {effectiveRemaining !== null && effectiveRemaining <= 0 && (
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 pt-1.5 text-[10px] text-slate-500">
+                      <span>
+                        المتبقي الأساسي:{" "}
+                        <strong className="tabular-nums text-slate-700">
+                          {effectiveRemaining !== null
+                            ? formatMoney(effectiveRemaining)
+                            : "—"}
+                        </strong>
+                      </span>
+                      <span>
+                        رسوم 7%:{" "}
+                        <strong className="tabular-nums text-teal-800">
+                          {formatMoney(upaFeeAmount)}
+                        </strong>
+                      </span>
+                    </div>
+                    {effectiveRemainingWithUpa !== null && effectiveRemainingWithUpa <= 0 && (
                       <div className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">
-                        متبقي هذا الطلب يساوي 0 — مكتمل السداد أو قيمته الإجمالية صفر.
+                        يمكنك إكمال التسجيل وسيتم تمييز الإذن تلقائياً كمتجاوز لقيمة الطلب + 7%.
                       </div>
                     )}
                   </div>
@@ -806,19 +852,19 @@ export default function PdnForm({
                       </div>
                     </div>
                     <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
-                      <div className="text-[10px] text-slate-500">إجمالي الطلب</div>
+                      <div className="text-[10px] text-slate-500">
+                        إجمالي الطلب الأساسي
+                      </div>
                       <div className="mt-0.5 font-semibold tabular-nums text-slate-900">
-                        {selectedSor.total_amount !== undefined
-                          ? formatMoney(selectedSor.total_amount)
-                          : "—"}
+                        {formatMoney(baseTotal)}
                       </div>
                     </div>
-                    <div className="rounded-lg border border-slate-200/70 bg-white p-2.5">
-                      <div className="text-[10px] text-slate-500">مصدر التمويل</div>
-                      <div className="mt-0.5 font-semibold text-slate-900">
-                        {selectedSor.funding_source === "self_funding"
-                          ? "التمويل الذاتي"
-                          : "الخزانة"}
+                    <div className="rounded-lg border border-teal-200/70 bg-teal-50/40 p-2.5">
+                      <div className="text-[10px] text-teal-800">
+                        الإجمالي شامل 7% هيئة
+                      </div>
+                      <div className="mt-0.5 font-bold tabular-nums text-teal-950">
+                        {formatMoney(totalWithUpa)}
                       </div>
                     </div>
                   </div>
@@ -907,7 +953,20 @@ export default function PdnForm({
                           : undefined
                       }
                     >
-                      <td className="font-bold text-[#0f4c81]">{r.pdn_number}</td>
+                      <td className="font-bold text-[#0f4c81]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{r.pdn_number}</span>
+                          {r.exceeds_sor_with_upa ? (
+                            <span className="rounded border border-rose-300 bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-900">
+                              تجاوز الطلب + 7%
+                            </span>
+                          ) : r.exceeds_sor_base ? (
+                            <span className="rounded border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900">
+                              ضمن هامش 7%
+                            </span>
+                          ) : null}
+                        </div>
+                      </td>
                       <td>
                         <div className="flex flex-wrap items-center gap-1.5">
                           <Link

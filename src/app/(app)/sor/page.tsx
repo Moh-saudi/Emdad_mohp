@@ -421,14 +421,20 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
               (rows || []).map((row) => {
                 const pct = Math.min(100, Number(row.coverage_pct) || 0);
                 const totalNum = Number(row.total_amount) || 0;
+                const coveredNum = Number(row.covered_amount) || 0;
+                const totalWithUpa = Number((totalNum * 1.07).toFixed(2));
+                const isOverUpa = coveredNum > totalWithUpa;
+                const isOverBase = !isOverUpa && coveredNum > totalNum;
                 const editInfo = editMap.get(row.id);
                 const isEdited = Boolean(editInfo?.updated_by || editInfo?.edit_reason);
                 const isContract = row.payment_type === "advance";
-                const rowCls = isContract
-                  ? "bg-violet-50/75 hover:bg-violet-100/75"
-                  : isEdited
-                    ? "bg-amber-50/70 hover:bg-amber-100/60"
-                    : "hover:bg-slate-50/80";
+                const rowCls = isOverUpa
+                  ? "bg-rose-50/75 hover:bg-rose-100/70"
+                  : isContract
+                    ? "bg-violet-50/75 hover:bg-violet-100/75"
+                    : isEdited
+                      ? "bg-amber-50/70 hover:bg-amber-100/60"
+                      : "hover:bg-slate-50/80";
 
                 return (
                   <tr key={row.id} className={rowCls}>
@@ -442,6 +448,21 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
                         >
                           {row.sor_number}
                         </Link>
+                        {isOverUpa ? (
+                          <span
+                            title={`تجاوز إجمالي الطلب + 7% (${formatMoney(totalWithUpa)})`}
+                            className="rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-900"
+                          >
+                            تجاوز +7%
+                          </span>
+                        ) : isOverBase ? (
+                          <span
+                            title="ضمن هامش 7% رسوم هيئة الشراء"
+                            className="rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900"
+                          >
+                            هامش 7%
+                          </span>
+                        ) : null}
                         {isEdited && (
                           <span
                             title={editInfo?.edit_reason || "تم تعديل السجل"}
@@ -492,7 +513,12 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
                         totalNum === 0 ? "text-slate-400" : "text-slate-900"
                       }`}
                     >
-                      {formatMoney(row.total_amount)}
+                      <div>{formatMoney(row.total_amount)}</div>
+                      {totalNum > 0 && (
+                        <div className="text-[10px] font-medium text-teal-700">
+                          شامل 7%: {formatMoney(totalWithUpa)}
+                        </div>
+                      )}
                     </td>
 
                     <td className="whitespace-nowrap tabular-nums text-emerald-700">

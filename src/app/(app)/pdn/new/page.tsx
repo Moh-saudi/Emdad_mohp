@@ -66,7 +66,7 @@ export default async function NewPdnPage({
     supabase
       .from("priced_delivery_notes")
       .select(
-        "id, pdn_number, pdn_date, supply_order_date, supplier_name, amount, status, created_at, sor_id, supply_order_requests(sor_number, payment_type)"
+        "*, supply_order_requests(sor_number, payment_type)"
       )
       .eq("created_by", user.id)
       .gte("created_at", todayStartIso)
@@ -90,6 +90,8 @@ export default async function NewPdnPage({
       payment_type: (sorInfo?.payment_type || "after_supply") as
         | "advance"
         | "after_supply",
+      exceeds_sor_base: Boolean((p as any).exceeds_sor_base),
+      exceeds_sor_with_upa: Boolean((p as any).exceeds_sor_with_upa),
     };
   });
 

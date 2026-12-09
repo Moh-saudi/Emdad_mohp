@@ -335,11 +335,16 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
                 const payNum = row.payment_id ? paymentMap.get(row.payment_id) : null;
                 const isEdited = Boolean(row.updated_by || row.edit_reason);
                 const isContract = sor?.payment_type === "advance";
+                const isOverUpa = Boolean((row as any).exceeds_sor_with_upa);
+                const isOverBase = Boolean((row as any).exceeds_sor_base);
+                const overageAmt = Number((row as any).overage_amount || 0);
                 return (
                   <tr
                     key={row.id}
                     className={
-                      isEdited
+                      isOverUpa
+                        ? "bg-rose-50/75 hover:bg-rose-100/60"
+                        : isEdited
                         ? "bg-amber-50/75 hover:bg-amber-100/60"
                         : isContract
                         ? "bg-violet-50/45 hover:bg-violet-50/80"
@@ -357,6 +362,25 @@ export default async function PdnListPage({ searchParams }: PdnListPageProps) {
                         >
                           {row.pdn_number}
                         </Link>
+                        {isOverUpa ? (
+                          <span
+                            title={
+                              overageAmt > 0
+                                ? `تجاوز قيمة الطلب + 7% بمقدار ${formatMoney(overageAmt)}`
+                                : "تجاوز قيمة طلب الإمداد + 7% رسوم هيئة الشراء"
+                            }
+                            className="rounded-md border border-rose-300 bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-900"
+                          >
+                            تجاوز الطلب + 7%
+                          </span>
+                        ) : isOverBase ? (
+                          <span
+                            title="تجاوز القيمة الأساسية للطلب ضمن هامش 7% رسوم هيئة الشراء"
+                            className="rounded-md border border-amber-300 bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-900"
+                          >
+                            ضمن هامش 7%
+                          </span>
+                        ) : null}
                         {isEdited && (
                           <span
                             title={row.edit_reason || "تم تعديل الإذن"}

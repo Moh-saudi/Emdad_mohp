@@ -20,6 +20,8 @@ export interface PdnFormState {
     sorId: string;
     sorNumber: string;
     paymentType: "advance" | "after_supply";
+    exceedsSorBase?: boolean;
+    exceedsSorWithUpa?: boolean;
   } | null;
 }
 
@@ -124,7 +126,7 @@ export async function createPdnAction(
       storage_location_name: storageLocationName,
       created_by: user.id,
     })
-    .select("id")
+    .select("*")
     .single();
 
   if (error || !data) {
@@ -152,6 +154,8 @@ export async function createPdnAction(
       paymentType: (sorRow.payment_type || "after_supply") as
         | "advance"
         | "after_supply",
+      exceedsSorBase: Boolean((data as any).exceeds_sor_base),
+      exceedsSorWithUpa: Boolean((data as any).exceeds_sor_with_upa),
     },
   };
 }

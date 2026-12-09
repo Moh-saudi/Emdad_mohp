@@ -65,8 +65,19 @@ export async function GET(request: NextRequest) {
     "جهة التصديق": r.approval_authority || "",
     "تاريخ الطلب": r.request_date || "",
     "الإجمالي": Number(r.total_amount),
+    "رسوم هيئة الشراء 7%": Number((Number(r.total_amount) * 0.07).toFixed(2)),
+    "الإجمالي شامل 7%": Number((Number(r.total_amount) * 1.07).toFixed(2)),
     "المسدَّد": Number(r.covered_amount),
-    "المتبقي": Number(r.remaining_amount),
+    "المتبقي الأساسي": Number(r.remaining_amount),
+    "المتبقي شامل 7%": Number(
+      (Number(r.total_amount) * 1.07 - Number(r.covered_amount)).toFixed(2)
+    ),
+    "حالة التجاوز":
+      Number(r.covered_amount) > Number((Number(r.total_amount) * 1.07).toFixed(2))
+        ? "تجاوز الطلب + 7%"
+        : Number(r.covered_amount) > Number(r.total_amount)
+        ? "ضمن هامش 7%"
+        : "طبيعي",
     "نسبة السداد %": Number(r.coverage_pct),
     "المسجِّل": profileMap.get(r.registered_by) || "",
   }));
