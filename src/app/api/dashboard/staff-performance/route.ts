@@ -46,6 +46,9 @@ export interface StaffPerformancePayload {
   };
   systemSummary: {
     totalTodayCount: number;
+    totalTodayPdn: number;
+    totalTodaySor: number;
+    totalTodayPay: number;
     totalTodayAmount: number;
     totalWeekCount: number;
     totalMonthCount: number;
@@ -171,6 +174,9 @@ export async function GET() {
   };
 
   let totalTodayCount = 0;
+  let totalTodayPdn = 0;
+  let totalTodaySor = 0;
+  let totalTodayPay = 0;
   let totalTodayAmount = 0;
   let totalWeekCount = 0;
   let totalMonthCount = 0;
@@ -204,9 +210,16 @@ export async function GET() {
     if (ts >= todayStartMs) {
       b.todayCount += 1;
       b.todayAmount += amt;
-      if (kind === "pdn") b.todayPdn += 1;
-      else if (kind === "sor") b.todaySor += 1;
-      else b.todayPay += 1;
+      if (kind === "pdn") {
+        b.todayPdn += 1;
+        totalTodayPdn += 1;
+      } else if (kind === "sor") {
+        b.todaySor += 1;
+        totalTodaySor += 1;
+      } else {
+        b.todayPay += 1;
+        totalTodayPay += 1;
+      }
       totalTodayCount += 1;
       totalTodayAmount += amt;
     }
@@ -303,6 +316,9 @@ export async function GET() {
     },
     systemSummary: {
       totalTodayCount,
+      totalTodayPdn,
+      totalTodaySor,
+      totalTodayPay,
       totalTodayAmount,
       totalWeekCount,
       totalMonthCount,

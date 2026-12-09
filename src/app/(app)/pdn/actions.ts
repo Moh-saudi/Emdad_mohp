@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireActionPermission } from "@/lib/auth-server";
+import { can } from "@/lib/roles";
 import { parseSupabaseError } from "@/lib/errors";
 import { moneyToArabicWords } from "@/lib/format";
 
@@ -68,8 +69,8 @@ export async function createPdnAction(
       .eq("id", companyId)
       .single(),
     supabase
-      .from("supply_order_requests")
-      .select("id, sor_number, request_date, payment_type")
+      .from("sor_summary")
+      .select("id, sor_number, request_date, payment_type, total_amount, covered_amount")
       .eq("id", sorId)
       .single(),
     rawStorageId
@@ -107,6 +108,20 @@ export async function createPdnAction(
   const storageLocationName: string | null = loc ? loc.name_ar : null;
 
   const roundedAmount = Number(amount.toFixed(2));
+  const maxAllowedWithUpa = Number((Number(sorRow.total_amount) * 1.07).toFixed(2));
+  const projectedCovered = Number(
+    (Number(sorRow.covered_amount) + roundedAmount).toFixed(2)
+  );
+  if (
+    projectedCovered > maxAllowedWithUpa &&
+    !can(user.role, "ALLOW_OVER_UPA_PDN", user.customPermissions)
+  ) {
+    return {
+      error:
+        "لا يمكن تسجيل قيمة تتجاوز إجمالي طلب الإمداد + 7% رسوم هيئة الشراء — يتطلب صلاحية التجاوز من مدير النظام",
+    };
+  }
+
   const amountInWords = moneyToArabicWords(roundedAmount);
 
   const { data, error } = await supabase
@@ -202,25 +217,31 @@ export async function updatePdnAction(
   }
 
   const supabase = await createClient();
-  const [{ data: company }, { data: sorRow }, { data: loc }] = await Promise.all([
-    supabase
-      .from("companies")
-      .select("id, name_ar")
-      .eq("id", companyId)
-      .single(),
-    supabase
-      .from("supply_order_requests")
-      .select("id, sor_number, request_date, payment_type")
-      .eq("id", sorId)
-      .single(),
-    rawStorageId
-      ? supabase
-          .from("storage_locations")
-          .select("id, name_ar, location_type")
-          .eq("id", rawStorageId)
-          .single()
-      : Promise.resolve({ data: null }),
-  ]);
+  const [{ data: existingPdn }, { data: company }, { data: sorRow }, { data: loc }] =
+    await Promise.all([
+      supabase
+        .from("priced_delivery_notes")
+        .select("sor_id, amount")
+        .eq("id", pdnId)
+        .single(),
+      supabase
+        .from("companies")
+        .select("id, name_ar")
+        .eq("id", companyId)
+        .single(),
+      supabase
+        .from("sor_summary")
+        .select("id, sor_number, request_date, payment_type, total_amount, covered_amount")
+        .eq("id", sorId)
+        .single(),
+      rawStorageId
+        ? supabase
+            .from("storage_locations")
+            .select("id, name_ar, location_type")
+            .eq("id", rawStorageId)
+            .single()
+        : Promise.resolve({ data: null }),
+    ]);
 
   if (!company) {
     return { error: "الشركة المختارة غير موجودة" };
@@ -248,6 +269,22 @@ export async function updatePdnAction(
   const storageLocationName: string | null = loc ? loc.name_ar : null;
 
   const roundedAmount = Number(amount.toFixed(2));
+  const maxAllowedWithUpa = Number((Number(sorRow.total_amount) * 1.07).toFixed(2));
+  const prevSameSorAmount =
+    existingPdn && existingPdn.sor_id === sorId ? Number(existingPdn.amount || 0) : 0;
+  const projectedCovered = Number(
+    (Number(sorRow.covered_amount) - prevSameSorAmount + roundedAmount).toFixed(2)
+  );
+  if (
+    projectedCovered > maxAllowedWithUpa &&
+    !can(user.role, "ALLOW_OVER_UPA_PDN", user.customPermissions)
+  ) {
+    return {
+      error:
+        "لا يمكن تسجيل قيمة تتجاوز إجمالي طلب الإمداد + 7% رسوم هيئة الشراء — يتطلب صلاحية التجاوز من مدير النظام",
+    };
+  }
+
   const amountInWords = moneyToArabicWords(roundedAmount);
 
   const { error } = await supabase

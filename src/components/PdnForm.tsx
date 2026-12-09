@@ -72,6 +72,7 @@ interface PdnFormProps {
   };
   defaultSorId?: string;
   includeZeroSors?: boolean;
+  canExceedUpa?: boolean;
   submitLabel: string;
   cancelHref: string;
 }
@@ -87,6 +88,7 @@ export default function PdnForm({
   initialData,
   defaultSorId,
   includeZeroSors = false,
+  canExceedUpa = false,
   submitLabel,
   cancelHref,
 }: PdnFormProps) {
@@ -713,9 +715,14 @@ export default function PdnForm({
                     <span>تثبيت نفس طلب الإمداد للإذن التالي</span>
                   </label>
                 )}
-                {exceedsWithUpa ? (
+                {exceedsWithUpa && !canExceedUpa ? (
+                  <span className="rounded-lg border border-red-300 bg-red-50 px-2.5 py-1 font-bold text-red-800">
+                    مرفوض: القيمة تتجاوز قيمة الطلب + 7% هيئة الشراء بمقدار{" "}
+                    {formatMoney(overageBeyondUpa)} (يتطلب صلاحية التجاوز من مدير النظام)
+                  </span>
+                ) : exceedsWithUpa && canExceedUpa ? (
                   <span className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-bold text-rose-800">
-                    تجاوز قيمة الطلب + 7% هيئة الشراء بمقدار {formatMoney(overageBeyondUpa)} (سيُحفظ مع علامة تجاوز)
+                    تجاوز قيمة الطلب + 7% هيئة الشراء بمقدار {formatMoney(overageBeyondUpa)} (مسموح بصلاحية التجاوز وسيُميَّز الإذن)
                   </span>
                 ) : exceedsBase ? (
                   <span className="rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 font-bold text-amber-900">
@@ -736,6 +743,7 @@ export default function PdnForm({
                   type="submit"
                   disabled={
                     isPending ||
+                    (exceedsWithUpa && !canExceedUpa) ||
                     Boolean(pdnNumberDuplicateError) ||
                     Boolean(pdnDateError) ||
                     Boolean(supplyOrderDateError)
@@ -831,7 +839,9 @@ export default function PdnForm({
                     </div>
                     {effectiveRemainingWithUpa !== null && effectiveRemainingWithUpa <= 0 && (
                       <div className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-800">
-                        يمكنك إكمال التسجيل وسيتم تمييز الإذن تلقائياً كمتجاوز لقيمة الطلب + 7%.
+                        {canExceedUpa
+                          ? "متبقي الطلب + 7% مستنفد — يمكنك إكمال التسجيل بصلاحية التجاوز وسيتم تمييز الإذن."
+                          : "متبقي الطلب + 7% مستنفد — التسجيل فوق هذا الحد يتطلب صلاحية التجاوز من مدير النظام."}
                       </div>
                     )}
                   </div>

@@ -10,6 +10,7 @@ import type {
 import { formatMoney } from "@/lib/format";
 
 type PeriodKey = "today" | "week" | "month" | "total";
+type TodayEntityFilter = "all" | "pdn" | "sor";
 
 const PERIOD_LABELS: Record<PeriodKey, string> = {
   today: "اليوم",
@@ -18,8 +19,16 @@ const PERIOD_LABELS: Record<PeriodKey, string> = {
   total: "الإجمالي",
 };
 
-function getRowCount(row: StaffPerformanceRow, period: PeriodKey): number {
-  if (period === "today") return row.todayCount;
+function getRowCount(
+  row: StaffPerformanceRow,
+  period: PeriodKey,
+  entityFilter: TodayEntityFilter
+): number {
+  if (period === "today") {
+    if (entityFilter === "pdn") return row.todayPdn;
+    if (entityFilter === "sor") return row.todaySor;
+    return row.todayCount;
+  }
   if (period === "week") return row.weekCount;
   if (period === "month") return row.monthCount;
   return row.totalCount;
@@ -38,6 +47,7 @@ export default function LiveStaffPerformancePanel() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [period, setPeriod] = useState<PeriodKey>("today");
+  const [todayFilter, setTodayFilter] = useState<TodayEntityFilter>("all");
 
   const fetchPerformance = useCallback(
     async (isManual = false, refreshWholeDashboard = false) => {
@@ -75,22 +85,28 @@ export default function LiveStaffPerformancePanel() {
   const sortedChartRows = useMemo(() => {
     if (!data?.staffRows) return [];
     return [...data.staffRows].sort(
-      (a, b) => getRowCount(b, period) - getRowCount(a, period)
+      (a, b) =>
+        getRowCount(b, period, todayFilter) -
+        getRowCount(a, period, todayFilter)
     );
-  }, [data?.staffRows, period]);
+  }, [data?.staffRows, period, todayFilter]);
 
   const periodTotal = useMemo(() => {
     if (!data) return 0;
-    if (period === "today") return data.systemSummary.totalTodayCount;
+    if (period === "today") {
+      if (todayFilter === "pdn") return data.systemSummary.totalTodayPdn;
+      if (todayFilter === "sor") return data.systemSummary.totalTodaySor;
+      return data.systemSummary.totalTodayCount;
+    }
     if (period === "week") return data.systemSummary.totalWeekCount;
     if (period === "month") return data.systemSummary.totalMonthCount;
     return data.systemSummary.totalAllTimeCount;
-  }, [data, period]);
+  }, [data, period, todayFilter]);
 
   const maxChartCount = useMemo(() => {
     if (sortedChartRows.length === 0) return 1;
-    return Math.max(1, getRowCount(sortedChartRows[0], period));
-  }, [sortedChartRows, period]);
+    return Math.max(1, getRowCount(sortedChartRows[0], period, todayFilter));
+  }, [sortedChartRows, period, todayFilter]);
 
   const updatedTimeLabel = useMemo(() => {
     if (!data?.updatedAt) return "";
@@ -169,56 +185,97 @@ export default function LiveStaffPerformancePanel() {
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Today Share Visual Bar */}
-          <div className="rounded-xl border border-teal-100 bg-teal-50/40 p-4 lg:col-span-7">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <div>
-                <span className="text-xs font-semibold text-teal-800">
-                  تسجيلاتك اليوم من الإجمالي
-                </span>
-                <div className="mt-1 flex items-baseline gap-2">
-                  <span className="text-2xl font-extrabold tabular-nums text-teal-950">
-                    {myStats.todayCount}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500">
-                    من أصل{" "}
-                    <strong className="tabular-nums text-slate-800">
-                      {systemSummary.totalTodayCount}
-                    </strong>{" "}
-                    سجل اليوم
-                  </span>
+          {/* Today Share Visual Bars — Separated PDN vs SOR */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-7">
+            {/* PDNs Today */}
+            {(() => {
+              const pdnPct =
+                systemSummary.totalTodayPdn > 0
+                  ? Number(
+                      (
+                        (myStats.todayPdn / systemSummary.totalTodayPdn) *
+                        100
+                      ).toFixed(1)
+                    )
+                  : 0;
+              return (
+                <div className="rounded-xl border border-teal-200/80 bg-teal-50/45 p-3.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-bold text-teal-900">
+                      أذون التسليم المسعّرة اليوم
+                    </span>
+                    <span className="rounded-md bg-white px-2 py-0.5 text-xs font-extrabold tabular-nums text-teal-800 ring-1 ring-teal-200">
+                      {pdnPct}%
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-extrabold tabular-nums text-teal-950">
+                      {myStats.todayPdn}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      من أصل{" "}
+                      <strong className="tabular-nums text-slate-800">
+                        {systemSummary.totalTodayPdn}
+                      </strong>{" "}
+                      إذن اليوم
+                    </span>
+                  </div>
+                  <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-teal-100">
+                    <div
+                      className="h-full rounded-full bg-teal-600 transition-all duration-500"
+                      style={{
+                        width: `${Math.min(100, Math.max(myStats.todayPdn > 0 ? 5 : 0, pdnPct))}%`,
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-              <div className="rounded-lg bg-white px-2.5 py-1 text-sm font-extrabold tabular-nums text-teal-800 ring-1 ring-teal-200">
-                {myStats.todaySharePct}%
-              </div>
-            </div>
+              );
+            })()}
 
-            <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-teal-100">
-              <div
-                className="h-full rounded-full bg-teal-600 transition-all duration-500"
-                style={{
-                  width: `${Math.min(100, Math.max(myStats.todayCount > 0 ? 4 : 0, myStats.todaySharePct))}%`,
-                }}
-              />
-            </div>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
-              <span className="rounded-md bg-white px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200">
-                أذون اليوم: <strong className="tabular-nums">{myStats.todayPdn}</strong>
-              </span>
-              <span className="rounded-md bg-white px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200">
-                طلبات اليوم: <strong className="tabular-nums">{myStats.todaySor}</strong>
-              </span>
-              <span className="rounded-md bg-white px-2 py-0.5 font-semibold text-slate-700 ring-1 ring-slate-200">
-                مدفوعات اليوم: <strong className="tabular-nums">{myStats.todayPay}</strong>
-              </span>
-              {myStats.todayAmount > 0 && (
-                <span className="mr-auto font-bold tabular-nums text-teal-900">
-                  قيمة اليوم: {formatMoney(myStats.todayAmount)}
-                </span>
-              )}
-            </div>
+            {/* SORs Today */}
+            {(() => {
+              const sorPct =
+                systemSummary.totalTodaySor > 0
+                  ? Number(
+                      (
+                        (myStats.todaySor / systemSummary.totalTodaySor) *
+                        100
+                      ).toFixed(1)
+                    )
+                  : 0;
+              return (
+                <div className="rounded-xl border border-sky-200/80 bg-sky-50/45 p-3.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-bold text-[#0f4c81]">
+                      طلبات أمر الإمداد اليوم
+                    </span>
+                    <span className="rounded-md bg-white px-2 py-0.5 text-xs font-extrabold tabular-nums text-[#0f4c81] ring-1 ring-sky-200">
+                      {sorPct}%
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1.5">
+                    <span className="text-2xl font-extrabold tabular-nums text-slate-900">
+                      {myStats.todaySor}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      من أصل{" "}
+                      <strong className="tabular-nums text-slate-800">
+                        {systemSummary.totalTodaySor}
+                      </strong>{" "}
+                      طلب اليوم
+                    </span>
+                  </div>
+                  <div className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-sky-100">
+                    <div
+                      className="h-full rounded-full bg-[#0f4c81] transition-all duration-500"
+                      style={{
+                        width: `${Math.min(100, Math.max(myStats.todaySor > 0 ? 5 : 0, sorPct))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Personal Period Counters */}
@@ -300,9 +357,39 @@ export default function LiveStaffPerformancePanel() {
               </div>
             </div>
 
+            {period === "today" && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11px]">
+                <span className="font-semibold text-slate-600">تصفية اليوم:</span>
+                <div className="inline-flex gap-1">
+                  {(
+                    [
+                      { id: "all", label: `الكل (${systemSummary.totalTodayCount})` },
+                      { id: "pdn", label: `أذون (${systemSummary.totalTodayPdn})` },
+                      { id: "sor", label: `طلبات (${systemSummary.totalTodaySor})` },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setTodayFilter(f.id)}
+                      className={`rounded-md px-2 py-0.5 font-bold transition ${
+                        todayFilter === f.id
+                          ? f.id === "sor"
+                            ? "bg-[#0f4c81] text-white"
+                            : "bg-teal-700 text-white"
+                          : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-slate-900"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="max-h-80 space-y-2.5 overflow-y-auto pl-1">
               {sortedChartRows.map((row, idx) => {
-                const count = getRowCount(row, period);
+                const count = getRowCount(row, period, todayFilter);
                 const barPct =
                   count > 0 ? Math.max(6, Math.round((count / maxChartCount) * 100)) : 0;
                 const sharePct =
@@ -326,16 +413,23 @@ export default function LiveStaffPerformancePanel() {
                       </div>
                       <div className="shrink-0 tabular-nums text-[11px]">
                         <strong className="text-slate-900">{count}</strong>
+                        {period === "today" && todayFilter === "all" && count > 0 && (
+                          <span className="mr-1 text-[10px] text-slate-500">
+                            ({row.todayPdn} إذن • {row.todaySor} طلب)
+                          </span>
+                        )}
                         <span className="mr-1 text-slate-400">({sharePct}%)</span>
                       </div>
                     </div>
                     <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          idx === 0 && count > 0
+                          period === "today" && todayFilter === "sor"
+                            ? "bg-[#0f4c81]"
+                            : idx === 0 && count > 0
                             ? "bg-teal-600"
                             : count > 0
-                            ? "bg-sky-500"
+                            ? "bg-sky-600"
                             : "bg-slate-200"
                         }`}
                         style={{ width: `${barPct}%` }}
@@ -356,9 +450,14 @@ export default function LiveStaffPerformancePanel() {
                   جدول معدل إنجاز الموظفين (اليوم / الأسبوع / الشهر / الإجمالي)
                 </h3>
               </div>
-              <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold tabular-nums text-teal-800">
-                إجمالي اليوم: {systemSummary.totalTodayCount} سجل
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold tabular-nums text-teal-800">
+                  أذون اليوم: {systemSummary.totalTodayPdn}
+                </span>
+                <span className="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-bold tabular-nums text-[#0f4c81]">
+                  طلبات اليوم: {systemSummary.totalTodaySor}
+                </span>
+              </div>
             </div>
 
             <div className="max-h-96 overflow-auto">
@@ -367,8 +466,8 @@ export default function LiveStaffPerformancePanel() {
                   <tr>
                     <th>الموظف</th>
                     <th>الحالة اليوم</th>
-                    <th>اليوم</th>
-                    <th>نسبة اليوم</th>
+                    <th>أذون اليوم</th>
+                    <th>طلبات اليوم</th>
                     <th>آخر 7 أيام</th>
                     <th>هذا الشهر</th>
                     <th>الإجمالي</th>
@@ -403,21 +502,10 @@ export default function LiveStaffPerformancePanel() {
                         </span>
                       </td>
                       <td className="font-bold tabular-nums text-teal-800">
-                        {row.todayCount}
-                        {row.todayCount > 0 && (
-                          <div className="text-[10px] font-normal text-slate-500">
-                            {row.todayPdn > 0 ? `${row.todayPdn} إذن` : ""}
-                            {row.todaySor > 0
-                              ? `${row.todayPdn > 0 ? " • " : ""}${row.todaySor} طلب`
-                              : ""}
-                            {row.todayPay > 0
-                              ? `${row.todayPdn + row.todaySor > 0 ? " • " : ""}${row.todayPay} مدفوعة`
-                              : ""}
-                          </div>
-                        )}
+                        {row.todayPdn}
                       </td>
-                      <td className="tabular-nums font-semibold text-slate-700">
-                        {row.todaySharePct}%
+                      <td className="font-bold tabular-nums text-[#0f4c81]">
+                        {row.todaySor}
                       </td>
                       <td className="tabular-nums font-semibold text-slate-800">
                         {row.weekCount}

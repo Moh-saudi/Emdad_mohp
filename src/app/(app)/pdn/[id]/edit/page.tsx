@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";
+import { can } from "@/lib/roles";
 import PdnForm from "@/components/PdnForm";
 import BackButton from "@/components/BackButton";
 import { updatePdnAction } from "../../actions";
@@ -10,7 +11,7 @@ export default async function EditPdnPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requirePagePermission("EDIT_PDN");
+  const user = await requirePagePermission("EDIT_PDN");
   const { id } = await params;
   const supabase = await createClient();
 
@@ -96,6 +97,7 @@ export default async function EditPdnPage({
         )}
         initialData={pdn}
         includeZeroSors
+        canExceedUpa={can(user.role, "ALLOW_OVER_UPA_PDN", user.customPermissions)}
         submitLabel="حفظ التعديلات"
         cancelHref={`/pdn/${id}`}
       />

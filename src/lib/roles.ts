@@ -42,8 +42,6 @@ export const ROLE_ROUTES: Record<UserRole, string[]> = {
     "/pdn",
     "/payments",
     "/reports",
-    "/admin/companies",
-    "/admin/storage-locations",
   ],
   finance_letters: ["/", "/payments", "/reports"],
   viewer: ["/", "/reports"],
@@ -63,7 +61,8 @@ export const PERMISSIONS = {
   MANAGE_USERS: ["admin"] as UserRole[],
   MANAGE_STAGES: ["admin"] as UserRole[],
   MANAGE_REFERENCE: ["admin", "supervisor"] as UserRole[],
-  MANAGE_COMPANIES_STORAGE: ["admin", "supervisor", "contracts"] as UserRole[],
+  MANAGE_COMPANIES_STORAGE: ["admin", "supervisor"] as UserRole[],
+  ALLOW_OVER_UPA_PDN: ["admin"] as UserRole[],
   RETURN_FOR_CORRECTION: ["admin", "supervisor"] as UserRole[],
   VIEW_AUDIT_LOG: ["admin"] as UserRole[],
   READ_ALL: [
@@ -83,7 +82,8 @@ export const CUSTOM_PERMISSION_OPTIONS: {
   key: PermissionKey;
   label: string;
 }[] = [
-  { key: "MANAGE_REFERENCE", label: "إضافة وتعديل الجهات الفنية والفئات" },
+  { key: "MANAGE_REFERENCE", label: "إضافة وتعديل الجهات الفنية والفئات والشركات والمخازن" },
+  { key: "ALLOW_OVER_UPA_PDN", label: "السماح بتسجيل إذن تسليم يتجاوز قيمة الطلب + 7% هيئة الشراء" },
   { key: "RETURN_FOR_CORRECTION", label: "إرجاع السجلات للموظف للتصحيح" },
   { key: "CREATE_SOR", label: "تسجيل وتعديل طلبات أوامر الإمداد" },
   { key: "CREATE_PDN", label: "تسجيل وتعديل أذون التسليم" },

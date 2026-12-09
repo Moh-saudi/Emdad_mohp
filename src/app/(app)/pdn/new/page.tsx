@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { requirePagePermission } from "@/lib/auth-server";
+import { can } from "@/lib/roles";
 import { filterTreeWithAncestors, getExpandedUserScope } from "@/lib/scoping";
 import PdnForm from "@/components/PdnForm";
 import BackButton from "@/components/BackButton";
@@ -148,6 +149,7 @@ export default async function NewPdnPage({
         storageLocations={storageLocations || []}
         recentPdns={recentPdns}
         defaultSorId={sor_id}
+        canExceedUpa={can(user.role, "ALLOW_OVER_UPA_PDN", user.customPermissions)}
         submitLabel="حفظ إذن التسليم"
         cancelHref="/pdn"
       />
