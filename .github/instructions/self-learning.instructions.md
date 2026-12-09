@@ -2,7 +2,7 @@
 name: "self-learning"
 description: "Maintain a project-local self-learning base of task/command outcomes — record successes and failures with timestamps, durations, and fixes; generate a patterns report (pass rates, recurring errors, known fixes); and surface a learned hint before retrying something that failed before. Use at the start of a session to check learned hints, after running a non-trivial command/skill to record the outcome, when asked \"what failed before\" or \"what did we learn\", or to record a manual decision/learning."
 applyTo: "**/*"
-deployedAt: "2026-12-09T08:44:43.757Z"
+deployedAt: "2026-12-09T10:13:32.905Z"
 ---
 
 # self-learning

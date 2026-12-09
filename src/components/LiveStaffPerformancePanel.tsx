@@ -7,7 +7,7 @@ import type {
   StaffPerformancePayload,
   StaffPerformanceRow,
 } from "@/app/api/dashboard/staff-performance/route";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatMoneyCompact } from "@/lib/format";
 
 type PeriodKey = "today" | "week" | "month" | "total";
 type TodayEntityFilter = "all" | "pdn" | "sor";
@@ -228,6 +228,20 @@ export default function LiveStaffPerformancePanel() {
                       }}
                     />
                   </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
+                    <span title={formatMoney(myStats.todayPdnAmount)}>
+                      قيمتك:{" "}
+                      <strong className="tabular-nums text-teal-900">
+                        {formatMoneyCompact(myStats.todayPdnAmount)}
+                      </strong>
+                    </span>
+                    <span title={formatMoney(systemSummary.totalTodayPdnAmount)}>
+                      إجمالي اليوم:{" "}
+                      <strong className="tabular-nums text-slate-800">
+                        {formatMoneyCompact(systemSummary.totalTodayPdnAmount)}
+                      </strong>
+                    </span>
+                  </div>
                 </div>
               );
             })()}
@@ -273,6 +287,20 @@ export default function LiveStaffPerformancePanel() {
                       }}
                     />
                   </div>
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-slate-600">
+                    <span title={formatMoney(myStats.todaySorAmount)}>
+                      قيمتك:{" "}
+                      <strong className="tabular-nums text-[#0f4c81]">
+                        {formatMoneyCompact(myStats.todaySorAmount)}
+                      </strong>
+                    </span>
+                    <span title={formatMoney(systemSummary.totalTodaySorAmount)}>
+                      إجمالي اليوم:{" "}
+                      <strong className="tabular-nums text-slate-800">
+                        {formatMoneyCompact(systemSummary.totalTodaySorAmount)}
+                      </strong>
+                    </span>
+                  </div>
                 </div>
               );
             })()}
@@ -280,37 +308,49 @@ export default function LiveStaffPerformancePanel() {
 
           {/* Personal Period Counters */}
           <div className="grid grid-cols-3 gap-2.5 lg:col-span-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <div
+              className="rounded-xl border border-slate-200 bg-white p-3"
+              title={`القيمة الدقيقة: ${formatMoney(myStats.weekAmount)}`}
+            >
               <div className="text-[11px] font-medium text-slate-500">
                 آخر 7 أيام
               </div>
               <div className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">
-                {myStats.weekCount}
+                {myStats.weekCount}{" "}
+                <span className="text-[11px] font-medium text-slate-400">سجل</span>
               </div>
-              <div className="mt-0.5 truncate text-[10px] tabular-nums text-slate-500">
-                {formatMoney(myStats.weekAmount)}
+              <div className="mt-1 text-xs font-bold tabular-nums text-teal-800">
+                {formatMoneyCompact(myStats.weekAmount)}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <div
+              className="rounded-xl border border-slate-200 bg-white p-3"
+              title={`القيمة الدقيقة: ${formatMoney(myStats.monthAmount)}`}
+            >
               <div className="text-[11px] font-medium text-slate-500">
                 هذا الشهر
               </div>
               <div className="mt-1 text-xl font-extrabold tabular-nums text-slate-900">
-                {myStats.monthCount}
+                {myStats.monthCount}{" "}
+                <span className="text-[11px] font-medium text-slate-400">سجل</span>
               </div>
-              <div className="mt-0.5 truncate text-[10px] tabular-nums text-slate-500">
-                {formatMoney(myStats.monthAmount)}
+              <div className="mt-1 text-xs font-bold tabular-nums text-teal-800">
+                {formatMoneyCompact(myStats.monthAmount)}
               </div>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <div
+              className="rounded-xl border border-slate-200 bg-white p-3"
+              title={`القيمة الدقيقة: ${formatMoney(myStats.totalAmount)}`}
+            >
               <div className="text-[11px] font-medium text-slate-500">
                 الإجمالي الكلي
               </div>
               <div className="mt-1 text-xl font-extrabold tabular-nums text-teal-800">
-                {myStats.totalCount}
+                {myStats.totalCount}{" "}
+                <span className="text-[11px] font-medium text-slate-400">سجل</span>
               </div>
-              <div className="mt-0.5 truncate text-[10px] tabular-nums text-slate-500">
-                {formatMoney(myStats.totalAmount)}
+              <div className="mt-1 text-xs font-bold tabular-nums text-slate-800">
+                {formatMoneyCompact(myStats.totalAmount)}
               </div>
             </div>
           </div>
@@ -516,8 +556,18 @@ export default function LiveStaffPerformancePanel() {
                       <td className="tabular-nums font-bold text-slate-900">
                         {row.totalCount}
                       </td>
-                      <td className="tabular-nums font-semibold text-slate-700">
-                        {formatMoney(getRowAmount(row, period))}
+                      <td
+                        className="whitespace-nowrap tabular-nums"
+                        title={formatMoney(getRowAmount(row, period))}
+                      >
+                        <div className="font-bold text-slate-900">
+                          {formatMoneyCompact(getRowAmount(row, period))}
+                        </div>
+                        {getRowAmount(row, period) > 0 && (
+                          <div className="text-[10px] text-slate-400">
+                            {formatMoney(getRowAmount(row, period))}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

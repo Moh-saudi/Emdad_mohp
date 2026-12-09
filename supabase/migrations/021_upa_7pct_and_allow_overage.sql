@@ -18,23 +18,28 @@ create index if not exists pdn_exceeds_sor_base_idx
   on public.priced_delivery_notes (exceeds_sor_base)
   where exceeds_sor_base = true;
 
--- 2. تعديل دالة التحقق لتسجيل التجاوز بدلاً من منع الحفظ
+-- 2. تعديل دالة التحقق لتسجيل التجاوز بدلاً من منع الحفظ (SECURITY DEFINER لقراءة وقفل SOR بدون تعارض مع RLS)
 create or replace function public.enforce_pdn_within_sor_total() returns trigger
-language plpgsql as $$
+language plpgsql
+security definer
+set search_path = public
+as $$
 declare
   v_total numeric(18,2);
   v_total_with_upa numeric(18,2);
   v_other numeric(18,2);
   v_new_covered numeric(18,2);
 begin
-  select total_amount into v_total
+  select coalesce(total_amount, 0) into v_total
   from public.supply_order_requests where id = new.sor_id for update;
+
+  v_total := coalesce(v_total, 0);
 
   select coalesce(sum(amount), 0) into v_other
   from public.priced_delivery_notes where sor_id = new.sor_id and id <> new.id;
 
   v_total_with_upa := round(v_total * 1.07, 2);
-  v_new_covered := v_other + new.amount;
+  v_new_covered := coalesce(v_other, 0) + coalesce(new.amount, 0);
 
   new.exceeds_sor_base := (v_new_covered > v_total);
   new.exceeds_sor_with_upa := (v_new_covered > v_total_with_upa);

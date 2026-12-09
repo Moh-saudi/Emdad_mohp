@@ -34,6 +34,8 @@ export interface StaffPerformancePayload {
     todayPdn: number;
     todaySor: number;
     todayPay: number;
+    todayPdnAmount: number;
+    todaySorAmount: number;
     todayCount: number;
     todayAmount: number;
     todaySharePct: number;
@@ -49,6 +51,8 @@ export interface StaffPerformancePayload {
     totalTodayPdn: number;
     totalTodaySor: number;
     totalTodayPay: number;
+    totalTodayPdnAmount: number;
+    totalTodaySorAmount: number;
     totalTodayAmount: number;
     totalWeekCount: number;
     totalMonthCount: number;
@@ -139,6 +143,8 @@ export async function GET() {
     todayPdn: number;
     todaySor: number;
     todayPay: number;
+    todayPdnAmount: number;
+    todaySorAmount: number;
     todayCount: number;
     todayAmount: number;
     weekCount: number;
@@ -153,6 +159,8 @@ export async function GET() {
     todayPdn: 0,
     todaySor: 0,
     todayPay: 0,
+    todayPdnAmount: 0,
+    todaySorAmount: 0,
     todayCount: 0,
     todayAmount: 0,
     weekCount: 0,
@@ -177,6 +185,8 @@ export async function GET() {
   let totalTodayPdn = 0;
   let totalTodaySor = 0;
   let totalTodayPay = 0;
+  let totalTodayPdnAmount = 0;
+  let totalTodaySorAmount = 0;
   let totalTodayAmount = 0;
   let totalWeekCount = 0;
   let totalMonthCount = 0;
@@ -212,10 +222,14 @@ export async function GET() {
       b.todayAmount += amt;
       if (kind === "pdn") {
         b.todayPdn += 1;
+        b.todayPdnAmount += amt;
         totalTodayPdn += 1;
+        totalTodayPdnAmount += amt;
       } else if (kind === "sor") {
         b.todaySor += 1;
+        b.todaySorAmount += amt;
         totalTodaySor += 1;
+        totalTodaySorAmount += amt;
       } else {
         b.todayPay += 1;
         totalTodayPay += 1;
@@ -319,6 +333,8 @@ export async function GET() {
       totalTodayPdn,
       totalTodaySor,
       totalTodayPay,
+      totalTodayPdnAmount,
+      totalTodaySorAmount,
       totalTodayAmount,
       totalWeekCount,
       totalMonthCount,

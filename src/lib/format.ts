@@ -23,6 +23,29 @@ export function formatMoney(
   return `${formatted} ج.م`;
 }
 
+// تنسيق مالي مختصر وسهل القراءة للوحة القيادة (مليار / مليون / ألف ج.م)
+export function formatMoneyCompact(
+  amount: number | string | null | undefined
+): string {
+  if (amount === null || amount === undefined || amount === "") return "—";
+  const num = typeof amount === "string" ? parseFloat(amount) : amount;
+  if (isNaN(num)) return "—";
+  const abs = Math.abs(num);
+  const sign = num < 0 ? "-" : "";
+
+  if (abs === 0) return "0 ج.م";
+  if (abs >= 1_000_000_000) {
+    return `${sign}${(abs / 1_000_000_000).toFixed(2)} مليار ج.م`;
+  }
+  if (abs >= 1_000_000) {
+    return `${sign}${(abs / 1_000_000).toFixed(2)} مليون ج.م`;
+  }
+  if (abs >= 1_000) {
+    return `${sign}${(abs / 1_000).toFixed(1)} ألف ج.م`;
+  }
+  return `${sign}${abs.toFixed(0)} ج.م`;
+}
+
 // تنسيق التاريخ الميلادي بصيغة DD/MM/YYYY
 export function formatDate(
   date: string | Date | null | undefined,

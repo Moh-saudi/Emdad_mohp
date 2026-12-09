@@ -15,7 +15,7 @@ import {
   Download,
   ArrowUpLeft,
 } from "lucide-react";
-import { formatMoney, formatPercent } from "@/lib/format";
+import { formatMoney, formatMoneyCompact, formatPercent } from "@/lib/format";
 
 export interface MonthlyPoint {
   key: string;
@@ -696,13 +696,18 @@ export default function AnimatedBentoDashboard({
               </div>
 
               <div>
-                <div className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl">
+                <div className="text-lg font-extrabold tracking-tight text-slate-900 sm:text-xl tabular-nums">
                   <CountUpValue
                     value={kpi.numericValue}
                     isMoney={kpi.isMoney}
                     isPercent={kpi.isPercent}
                   />
                 </div>
+                {kpi.isMoney && Math.abs(kpi.numericValue) >= 1000 && (
+                  <div className="mt-0.5 text-xs font-bold tabular-nums text-teal-700">
+                    ≈ {formatMoneyCompact(kpi.numericValue)}
+                  </div>
+                )}
                 <div className="mt-1 flex items-center justify-between gap-1">
                   <span className="text-xs font-bold text-slate-700">
                     {kpi.title}

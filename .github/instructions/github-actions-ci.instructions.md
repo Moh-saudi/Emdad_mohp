@@ -9,7 +9,7 @@ applyTo:
   - **/src/**
   - **/*.test.ts
   - **/*.test.js
-deployedAt: "2026-12-09T08:44:43.744Z"
+deployedAt: "2026-12-09T10:13:32.885Z"
 ---
 
 # github-actions-ci
