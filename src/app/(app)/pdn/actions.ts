@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireActionPermission } from "@/lib/auth-server";
 import { can } from "@/lib/roles";
 import { parseSupabaseError } from "@/lib/errors";
@@ -146,7 +147,25 @@ export async function createPdnAction(
 
   if (error || !data) {
     if (error?.code === "23505") {
-      return { error: "رقم إذن التسليم المسعّر مسجل من قبل ولا يمكن تكراره" };
+      const adminClient = createAdminClient();
+      const { data: existing } = await adminClient
+        .from("priced_delivery_notes")
+        .select("created_by")
+        .ilike("pdn_number", pdnNumber.replace(/[%_\\]/g, "\\$&"))
+        .limit(1)
+        .maybeSingle();
+      let ownerName = "";
+      if (existing?.created_by) {
+        const { data: prof } = await adminClient
+          .from("profiles")
+          .select("full_name")
+          .eq("id", existing.created_by)
+          .maybeSingle();
+        if (prof?.full_name) ownerName = ` بواسطة: ${prof.full_name}`;
+      }
+      return {
+        error: `رقم إذن التسليم المسعّر مسجل من قبل${ownerName} ولا يمكن تكراره`,
+      };
     }
     return { error: parseSupabaseError(error) };
   }

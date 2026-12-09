@@ -9,6 +9,7 @@ import CascadingCategorySelect, {
 import CascadingTechnicalBodySelect, {
   type TechnicalBodyNode,
 } from "@/components/CascadingTechnicalBodySelect";
+import DateInputDMY from "@/components/DateInputDMY";
 import type { SorFormState } from "@/app/(app)/sor/actions";
 import { formatDate, formatMoney, moneyToArabicWords } from "@/lib/format";
 
@@ -60,7 +61,10 @@ export default function SorForm({
     error: null,
   });
   const [sorNumber, setSorNumber] = useState(initialData?.sor_number || "");
-  const [remoteDuplicateSor, setRemoteDuplicateSor] = useState(false);
+  const [remoteDuplicateSor, setRemoteDuplicateSor] = useState<{
+    exists: boolean;
+    createdByName?: string | null;
+  }>({ exists: false });
   const [totalAmountInput, setTotalAmountInput] = useState(
     initialData?.total_amount !== undefined ? String(initialData.total_amount) : ""
   );
@@ -75,7 +79,7 @@ export default function SorForm({
   useEffect(() => {
     const val = sorNumber.trim();
     if (!val) {
-      setRemoteDuplicateSor(false);
+      setRemoteDuplicateSor({ exists: false });
       return;
     }
 
@@ -92,10 +96,13 @@ export default function SorForm({
         });
         if (!res.ok) return;
         const json = await res.json();
-        setRemoteDuplicateSor(Boolean(json.exists));
+        setRemoteDuplicateSor({
+          exists: Boolean(json.exists),
+          createdByName: json.createdByName || null,
+        });
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
-          setRemoteDuplicateSor(false);
+          setRemoteDuplicateSor({ exists: false });
         }
       }
     }, 300);
@@ -114,9 +121,13 @@ export default function SorForm({
   const sorNumberDuplicateError = useMemo(() => {
     const q = sorNumber.trim().toLowerCase();
     if (!q) return null;
-    return existingSorSet.has(q) || remoteDuplicateSor
-      ? "رقم طلب الإمداد مسجل من قبل"
-      : null;
+    if (remoteDuplicateSor.exists) {
+      const byPart = remoteDuplicateSor.createdByName
+        ? ` بواسطة: ${remoteDuplicateSor.createdByName}`
+        : "";
+      return `رقم طلب الإمداد مسجل من قبل${byPart}`;
+    }
+    return existingSorSet.has(q) ? "رقم طلب الإمداد مسجل من قبل" : null;
   }, [sorNumber, existingSorSet, remoteDuplicateSor]);
 
   const parsedAmount = parseFloat(totalAmountInput);
@@ -185,13 +196,12 @@ export default function SorForm({
         </div>
 
         <div>
-          <label className="form-label mb-1">تاريخ الطلب (اختياري)</label>
-          <input
+          <label className="form-label mb-1">
+            تاريخ الطلب — يوم/شهر/سنة (اختياري)
+          </label>
+          <DateInputDMY
             name="request_date"
-            type="date"
-            dir="ltr"
             defaultValue={initialData?.request_date || ""}
-            className="input-field text-left"
           />
         </div>
       </div>

@@ -8,6 +8,7 @@ import type { PdnFormState } from "@/app/(app)/pdn/actions";
 import SearchableCombobox, {
   type ComboboxOption,
 } from "@/components/SearchableCombobox";
+import DateInputDMY from "@/components/DateInputDMY";
 import { formatDate, formatMoney, moneyToArabicWords } from "@/lib/format";
 
 export interface SorOption {
@@ -112,7 +113,11 @@ export default function PdnForm({
   const [sorSearch, setSorSearch] = useState("");
   const [remoteSors, setRemoteSors] = useState<SorOption[]>(sors);
   const [isSearchingSor, setIsSearchingSor] = useState(false);
-  const [remoteDuplicatePdn, setRemoteDuplicatePdn] = useState(false);
+  const [remoteDuplicatePdn, setRemoteDuplicatePdn] = useState<{
+    exists: boolean;
+    createdByName?: string | null;
+    pdnDate?: string | null;
+  }>({ exists: false });
 
   const [companySearch, setCompanySearch] = useState("");
   const [storageSearch, setStorageSearch] = useState("");
@@ -199,7 +204,7 @@ export default function PdnForm({
     setStorageSearch("");
     setSelectedStorageId("");
     setSelectedCompanyId("");
-    setRemoteDuplicatePdn(false);
+    setRemoteDuplicatePdn({ exists: false });
     setPdnDate("");
     setSupplyOrderDate("");
     setAmountInput("");
@@ -256,7 +261,7 @@ export default function PdnForm({
   useEffect(() => {
     const val = pdnNumber.trim();
     if (!val) {
-      setRemoteDuplicatePdn(false);
+      setRemoteDuplicatePdn({ exists: false });
       return;
     }
 
@@ -273,10 +278,14 @@ export default function PdnForm({
         });
         if (!res.ok) return;
         const json = await res.json();
-        setRemoteDuplicatePdn(Boolean(json.exists));
+        setRemoteDuplicatePdn({
+          exists: Boolean(json.exists),
+          createdByName: json.createdByName || null,
+          pdnDate: json.pdnDate || null,
+        });
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
-          setRemoteDuplicatePdn(false);
+          setRemoteDuplicatePdn({ exists: false });
         }
       }
     }, 300);
@@ -430,8 +439,17 @@ export default function PdnForm({
   const pdnNumberDuplicateError = useMemo(() => {
     const q = pdnNumber.trim().toLowerCase();
     if (!q) return null;
-    if (existingPdnSet.has(q) || remoteDuplicatePdn) {
-      return "رقم إذن التسليم مسجل من قبل";
+    if (remoteDuplicatePdn.exists) {
+      const byPart = remoteDuplicatePdn.createdByName
+        ? ` بواسطة: ${remoteDuplicatePdn.createdByName}`
+        : "";
+      const datePart = remoteDuplicatePdn.pdnDate
+        ? ` (${formatDate(remoteDuplicatePdn.pdnDate)})`
+        : "";
+      return `مكرر — مسجل من قبل${byPart}${datePart}`;
+    }
+    if (existingPdnSet.has(q)) {
+      return "مكرر — مسجل من قبل في هذه الجلسة";
     }
     return null;
   }, [pdnNumber, existingPdnSet, remoteDuplicatePdn]);
@@ -573,18 +591,14 @@ export default function PdnForm({
 
               <div>
                 <label className="form-label form-label-required mb-1">
-                  تاريخ إذن التسليم
+                  تاريخ إذن التسليم (يوم/شهر/سنة)
                 </label>
-                <input
+                <DateInputDMY
                   name="pdn_date"
-                  type="date"
                   required
-                  dir="ltr"
                   value={pdnDate}
-                  onChange={(e) => setPdnDate(e.target.value)}
-                  className={`input-field text-left ${
-                    pdnDateError ? "border-red-500 focus:border-red-500" : ""
-                  }`}
+                  onChange={setPdnDate}
+                  hasError={Boolean(pdnDateError)}
                 />
                 {pdnDateError && (
                   <p className="mt-0.5 text-[11px] font-bold text-red-700" role="alert">
@@ -594,18 +608,14 @@ export default function PdnForm({
               </div>
 
               <div>
-                <label className="form-label mb-1">تاريخ أمر التوريد</label>
-                <input
+                <label className="form-label mb-1">
+                  تاريخ أمر التوريد (يوم/شهر/سنة)
+                </label>
+                <DateInputDMY
                   name="supply_order_date"
-                  type="date"
-                  dir="ltr"
                   value={supplyOrderDate}
-                  onChange={(e) => setSupplyOrderDate(e.target.value)}
-                  className={`input-field text-left ${
-                    supplyOrderDateError
-                      ? "border-red-500 focus:border-red-500"
-                      : ""
-                  }`}
+                  onChange={setSupplyOrderDate}
+                  hasError={Boolean(supplyOrderDateError)}
                 />
                 {supplyOrderDateError && (
                   <p className="mt-0.5 text-[11px] font-bold text-red-700" role="alert">
