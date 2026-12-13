@@ -33,13 +33,13 @@ export default async function PdnDetailPage({
 
   if (!pdn) notFound();
 
-  const [{ data: sor }, { data: cat }, { data: payment }, { data: profiles }] = await Promise.all([
+  const [{ data: sor }, { data: allCategories }, { data: payment }, { data: profiles }] = await Promise.all([
     supabase
       .from("supply_order_requests")
       .select("id, sor_number")
       .eq("id", pdn.sor_id)
       .single(),
-    supabase.from("categories").select("name_ar").eq("id", pdn.category_id).single(),
+    supabase.from("categories").select("id, parent_id, name_ar"),
     pdn.payment_id
       ? supabase
           .from("payments")
@@ -49,6 +49,19 @@ export default async function PdnDetailPage({
       : Promise.resolve({ data: null }),
     supabase.from("profiles").select("id, full_name"),
   ]);
+
+  const catById = new Map((allCategories || []).map((c) => [c.id, c]));
+  const currentCat = catById.get(pdn.category_id);
+  let mainCatName = currentCat?.name_ar || "—";
+  let subCatName: string | null = null;
+  if (currentCat?.parent_id && catById.has(currentCat.parent_id)) {
+    let root = catById.get(currentCat.parent_id)!;
+    while (root.parent_id && catById.has(root.parent_id)) {
+      root = catById.get(root.parent_id)!;
+    }
+    mainCatName = root.name_ar;
+    subCatName = currentCat.name_ar;
+  }
 
   const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
   const canReturnPdn = user.role === "admin" && pdn.status === "unpaid";
@@ -135,8 +148,12 @@ export default async function PdnDetailPage({
             <div className="detail-value">{formatDate(pdn.pdn_date)}</div>
           </div>
           <div className="detail-cell">
-            <div className="detail-label">الفئة</div>
-            <div className="detail-value">{cat?.name_ar || "—"}</div>
+            <div className="detail-label">الفئة الرئيسية</div>
+            <div className="detail-value">{mainCatName}</div>
+          </div>
+          <div className="detail-cell">
+            <div className="detail-label">الفئة الفرعية</div>
+            <div className="detail-value">{subCatName || mainCatName}</div>
           </div>
         </div>
 
