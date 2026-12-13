@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Search, Building2, CheckCircle2, X, Warehouse } from "lucide-react";
+import { Building2, CheckCircle2, X, Warehouse } from "lucide-react";
 import SearchableCombobox, {
   type ComboboxOption,
 } from "@/components/SearchableCombobox";
@@ -44,12 +44,85 @@ export default function WarehouseAssignClient({
   initialQuery: string;
 }) {
   const [rows, setRows] = useState<WarehousePdnRow[]>(initialRows);
+  const [pdnSearch, setPdnSearch] = useState(initialQuery);
+  const [remotePdns, setRemotePdns] = useState<WarehousePdnRow[]>(initialRows);
+  const [isSearchingPdn, setIsSearchingPdn] = useState(false);
+
   const [editingRow, setEditingRow] = useState<WarehousePdnRow | null>(null);
   const [selectedLocId, setSelectedLocId] = useState<string>("");
   const [locSearch, setLocSearch] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setRows(initialRows);
+    if (!pdnSearch.trim()) {
+      setRemotePdns(initialRows);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialRows]);
+
+  // Live instant search across ALL 10,000+ PDNs via /api/pdn/search
+  useEffect(() => {
+    const q = pdnSearch.trim();
+    if (!q) {
+      setRemotePdns(initialRows);
+      setIsSearchingPdn(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsSearchingPdn(true);
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          q,
+          filter: "all", // Always search ALL records so employee never misses a PDN
+          limit: "30",
+        });
+        const res = await fetch(`/api/pdn/search?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (Array.isArray(json.items)) {
+          setRemotePdns(json.items);
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          // ignore transient errors
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsSearchingPdn(false);
+        }
+      }
+    }, 220);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pdnSearch, initialRows]);
+
+  const pdnComboboxOptions = useMemo<ComboboxOption<WarehousePdnRow>[]>(() => {
+    return remotePdns.map((r) => ({
+      id: r.id,
+      label: r.pdn_number,
+      badge: r.storage_location_name ? "مرتبط بمخزن" : "بدون مخزن",
+      badgeVariant: r.storage_location_name ? "teal" : "slate",
+      subtitle: [
+        r.supplier_name,
+        `طلب: ${r.sor_number}`,
+        r.storage_location_name || undefined,
+      ]
+        .filter(Boolean)
+        .join(" — "),
+      meta: formatMoney(r.amount),
+      data: r,
+    }));
+  }, [remotePdns]);
 
   const locOptions = useMemo<ComboboxOption<StorageLocOption>[]>(() => {
     const q = locSearch.trim().toLowerCase();
@@ -100,17 +173,17 @@ export default function WarehouseAssignClient({
         return;
       }
 
-      setRows((prev) =>
-        prev.map((r) =>
-          r.id === editingRow.id
-            ? {
-                ...r,
-                storage_location_id: res.storageLocationId ?? null,
-                storage_location_name: res.storageLocationName ?? null,
-              }
-            : r
-        )
-      );
+      const patchRow = (r: WarehousePdnRow) =>
+        r.id === editingRow.id
+          ? {
+              ...r,
+              storage_location_id: res.storageLocationId ?? null,
+              storage_location_name: res.storageLocationName ?? null,
+            }
+          : r;
+
+      setRows((prev) => prev.map(patchRow));
+      setRemotePdns((prev) => prev.map(patchRow));
       setSuccessMsg(
         `تم تحديث المخزن للإذن رقم ${editingRow.pdn_number} بنجاح${
           res.storageLocationName ? ` (${res.storageLocationName})` : ""
@@ -120,9 +193,11 @@ export default function WarehouseAssignClient({
     });
   };
 
+  const displayedRows = pdnSearch.trim() ? remotePdns : rows;
+
   return (
     <div className="space-y-4">
-      {/* Filter Tabs + Search Form */}
+      {/* Filter Tabs + Live Instant Search Combobox */}
       <div className="card space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1">
@@ -153,6 +228,7 @@ export default function WarehouseAssignClient({
                 <Link
                   key={tab.id}
                   href={tab.href}
+                  onClick={() => setPdnSearch("")}
                   className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                     active
                       ? "bg-white text-teal-800 shadow-xs"
@@ -175,31 +251,26 @@ export default function WarehouseAssignClient({
           </div>
         </div>
 
-        <form method="GET" className="flex flex-wrap items-center gap-2">
-          <input type="hidden" name="filter" value={activeFilter} />
-          <div className="relative min-w-[260px] flex-1">
-            <Search className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              name="q"
-              type="text"
-              defaultValue={initialQuery}
-              placeholder="ابحث برقم إذن التسليم المسعّر أو اسم الشركة..."
-              style={{ paddingRight: "2.4rem" }}
-              className="input-field"
-            />
-          </div>
-          <button type="submit" className="btn-primary px-6">
-            بحث عن السجل
-          </button>
-          {initialQuery && (
-            <Link
-              href={`/pdn/warehouses?filter=${activeFilter}`}
-              className="btn-secondary"
-            >
-              مسح البحث
-            </Link>
-          )}
-        </form>
+        <div>
+          <label className="form-label mb-1">
+            بحث فوري في جميع السجلات برقم إذن التسليم أو اسم الشركة (اختر السجل لفتح نافذة المخزن مباشرة)
+          </label>
+          <SearchableCombobox
+            value=""
+            selectedOption={null}
+            options={pdnComboboxOptions}
+            searchValue={pdnSearch}
+            onSearchChange={setPdnSearch}
+            onSelect={(opt) => {
+              if (opt?.data) {
+                openAssignModal(opt.data);
+              }
+            }}
+            placeholder="اكتب رقم إذن التسليم (مثال: 12033681) أو اسم الشركة..."
+            emptyText="لا توجد أذون مطابقة للبحث"
+            isLoading={isSearchingPdn}
+          />
+        </div>
       </div>
 
       {successMsg && (
@@ -234,14 +305,16 @@ export default function WarehouseAssignClient({
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 ? (
+            {displayedRows.length === 0 ? (
               <tr>
                 <td colSpan={8} className="py-10 text-center text-slate-500">
-                  لا توجد أذون مطابقة لمعايير البحث
+                  {isSearchingPdn
+                    ? "جاري البحث في جميع السجلات..."
+                    : "لا توجد أذون مطابقة لمعايير البحث"}
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
+              displayedRows.map((r) => (
                 <tr key={r.id}>
                   <td className="font-bold text-[#0f4c81]">{r.pdn_number}</td>
                   <td>{formatDate(r.pdn_date)}</td>
@@ -264,7 +337,10 @@ export default function WarehouseAssignClient({
                     {r.storage_location_name ? (
                       <span className="inline-flex items-center gap-1 rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-900">
                         <Building2 className="h-3 w-3 shrink-0" />
-                        <span className="max-w-[220px] truncate" title={r.storage_location_name}>
+                        <span
+                          className="max-w-[220px] truncate"
+                          title={r.storage_location_name}
+                        >
                           {r.storage_location_name}
                         </span>
                       </span>
