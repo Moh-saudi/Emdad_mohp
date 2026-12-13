@@ -411,7 +411,7 @@ export async function createUserAction(
     });
 
   if (authError || !createdAuth.user) {
-    return { error: authError?.message || "تعذر إنشاء حساب المصادقة" };
+    return { error: parseSupabaseError(authError) || "تعذر إنشاء حساب المصادقة" };
   }
 
   const newUserId = createdAuth.user.id;
@@ -532,7 +532,7 @@ export async function updateUserDetailsAction(
       authUpdate
     );
     if (authUpdErr) {
-      return { error: authUpdErr.message || "تعذر تحديث بيانات المصادقة" };
+      return { error: parseSupabaseError(authUpdErr) || "تعذر تحديث بيانات المصادقة" };
     }
     if (newPassword) {
       // تسجيل حدث تغيير كلمة المرور في سجل المراجعة بدون حفظ كلمة المرور نفسها

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAuth } from "@/lib/auth-server";
+import { parseSupabaseError } from "@/lib/errors";
 
 export async function changeOwnPasswordAction(
   newPassword: string,
@@ -26,7 +27,7 @@ export async function changeOwnPasswordAction(
   });
 
   if (error) {
-    return { error: error.message || "تعذر تغيير كلمة المرور" };
+    return { error: parseSupabaseError(error) || "تعذر تغيير كلمة المرور" };
   }
 
   // Clear admin-saved initial password when user sets their own private password
