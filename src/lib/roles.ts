@@ -9,6 +9,7 @@ export type UserRole =
   | "finance_entry"
   | "contracts"
   | "finance_letters"
+  | "warehouse_entry"
   | "viewer";
 
 export const ROLE_LABELS: Record<UserRole, string> = {
@@ -18,6 +19,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   finance_entry: "موظف المالية (إدخال)",
   contracts: "موظف العقود والمشتريات",
   finance_letters: "موظف المالية (خطابات)",
+  warehouse_entry: "موظف تحديد المخازن",
   viewer: "متابع / قراءة فقط",
 };
 
@@ -44,6 +46,7 @@ export const ROLE_ROUTES: Record<UserRole, string[]> = {
     "/reports",
   ],
   finance_letters: ["/", "/payments", "/reports"],
+  warehouse_entry: ["/", "/pdn/warehouses"],
   viewer: ["/", "/reports"],
 };
 
@@ -63,6 +66,7 @@ export const PERMISSIONS = {
   MANAGE_REFERENCE: ["admin", "supervisor"] as UserRole[],
   MANAGE_COMPANIES_STORAGE: ["admin", "supervisor"] as UserRole[],
   ALLOW_OVER_UPA_PDN: ["admin"] as UserRole[],
+  ASSIGN_PDN_WAREHOUSE: ["admin", "supervisor", "warehouse_entry"] as UserRole[],
   RETURN_FOR_CORRECTION: ["admin", "supervisor"] as UserRole[],
   VIEW_AUDIT_LOG: ["admin"] as UserRole[],
   READ_ALL: [
@@ -72,6 +76,7 @@ export const PERMISSIONS = {
     "finance_entry",
     "contracts",
     "finance_letters",
+    "warehouse_entry",
     "viewer",
   ] as UserRole[],
 };
@@ -84,6 +89,7 @@ export const CUSTOM_PERMISSION_OPTIONS: {
 }[] = [
   { key: "MANAGE_REFERENCE", label: "إضافة وتعديل الجهات الفنية والفئات والشركات والمخازن" },
   { key: "ALLOW_OVER_UPA_PDN", label: "السماح بتسجيل إذن تسليم يتجاوز قيمة الطلب + 7% هيئة الشراء" },
+  { key: "ASSIGN_PDN_WAREHOUSE", label: "تحديد وتعيين المخازن على أذون التسليم المسجّلة" },
   { key: "RETURN_FOR_CORRECTION", label: "إرجاع السجلات للموظف للتصحيح" },
   { key: "CREATE_SOR", label: "تسجيل وتعديل طلبات أوامر الإمداد" },
   { key: "CREATE_PDN", label: "تسجيل وتعديل أذون التسليم" },
@@ -117,6 +123,12 @@ export function canAccess(
       path.startsWith("/admin/categories") ||
       path.startsWith("/admin/companies") ||
       path.startsWith("/admin/storage-locations"))
+  ) {
+    return true;
+  }
+  if (
+    customPermissions?.includes("ASSIGN_PDN_WAREHOUSE") &&
+    path.startsWith("/pdn/warehouses")
   ) {
     return true;
   }

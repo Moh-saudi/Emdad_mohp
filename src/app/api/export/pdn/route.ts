@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   const [{ data: bodies }, { data: cats }, sors, payments] =
     await Promise.all([
       supabase.from("technical_bodies").select("id, name_ar"),
-      supabase.from("categories").select("id, name_ar"),
+      supabase.from("categories").select("id, parent_id, name_ar"),
       fetchAllRows((from, to) =>
         supabase
           .from("supply_order_requests")
@@ -35,7 +35,19 @@ export async function GET(request: NextRequest) {
     ]);
 
   const bodyMap = new Map((bodies || []).map((b) => [b.id, b.name_ar]));
-  const catMap = new Map((cats || []).map((c) => [c.id, c.name_ar]));
+  const catById = new Map((cats || []).map((c) => [c.id, c]));
+  const resolveCategoryPair = (catId: string) => {
+    const cat = catById.get(catId);
+    if (!cat) return { main: "", sub: "" };
+    if (cat.parent_id && catById.has(cat.parent_id)) {
+      let root = catById.get(cat.parent_id)!;
+      while (root.parent_id && catById.has(root.parent_id)) {
+        root = catById.get(root.parent_id)!;
+      }
+      return { main: root.name_ar, sub: cat.name_ar };
+    }
+    return { main: cat.name_ar, sub: "" };
+  };
   const sorMap = new Map((sors || []).map((s) => [s.id, s]));
   const payMap = new Map((payments || []).map((p) => [p.id, p.payment_number]));
 
@@ -90,6 +102,7 @@ export async function GET(request: NextRequest) {
 
   const sheetData = (rows || []).map((r) => {
     const sor = sorMap.get(r.sor_id);
+    const catPair = resolveCategoryPair(r.category_id);
     return {
       "رقم الإذن": r.pdn_number,
       "تاريخ الإذن": r.pdn_date,
@@ -102,7 +115,9 @@ export async function GET(request: NextRequest) {
         : "",
       "رقم / وصف العقد": sor?.contract_description || "",
       "الجهة الفنية": sor ? bodyMap.get(sor.technical_body_id) || "" : "",
-      "الفئة": catMap.get(r.category_id) || "",
+      "الفئة الرئيسية": catPair.main,
+      "الفئة الفرعية": catPair.sub,
+      "المخزن": r.storage_location_name || "",
       "تاريخ أمر التوريد": r.supply_order_date,
       "القيمة": Number(r.amount),
       "حالة التجاوز عن الطلب": (r as any).exceeds_sor_with_upa

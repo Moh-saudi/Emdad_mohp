@@ -13,6 +13,7 @@ export type UserRole =
   | "finance_entry"
   | "contracts"
   | "finance_letters"
+  | "warehouse_entry"
   | "viewer";
 
 export type FundingSource = "treasury" | "self_funding";

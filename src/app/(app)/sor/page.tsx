@@ -62,7 +62,19 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
   );
 
   const bodyMap = new Map((technicalBodies || []).map((b) => [b.id, b.name_ar]));
-  const catMap = new Map((categories || []).map((c) => [c.id, c.name_ar]));
+  const catById = new Map((categories || []).map((c) => [c.id, c]));
+  const resolveCategoryPair = (catId: string) => {
+    const cat = catById.get(catId);
+    if (!cat) return { main: "—", sub: null as string | null };
+    if (cat.parent_id && catById.has(cat.parent_id)) {
+      let root = catById.get(cat.parent_id)!;
+      while (root.parent_id && catById.has(root.parent_id)) {
+        root = catById.get(root.parent_id)!;
+      }
+      return { main: root.name_ar, sub: cat.name_ar };
+    }
+    return { main: cat.name_ar, sub: null as string | null };
+  };
   const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
   const editMap = new Map((sorEditRows || []).map((e) => [e.id, e]));
 
@@ -386,7 +398,7 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
             <tr>
               <th>رقم الطلب والعقد</th>
               <th>الجهة الفنية / القطاع</th>
-              <th>الفئة</th>
+              <th>الفئة الرئيسية / الفرعية</th>
               <th>طبيعة السداد</th>
               <th>الإجمالي</th>
               <th>المسدَّد</th>
@@ -488,10 +500,22 @@ export default async function SorListPage({ searchParams }: SorListPageProps) {
                       </div>
                     </td>
 
-                    <td className="min-w-[130px]">
-                      <span className="inline-block rounded-md border border-slate-200/80 bg-white/80 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                        {catMap.get(row.category_id) || "—"}
-                      </span>
+                    <td className="min-w-[155px]">
+                      {(() => {
+                        const pair = resolveCategoryPair(row.category_id);
+                        return (
+                          <div className="space-y-0.5">
+                            <span className="inline-block rounded-md border border-slate-200/80 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-slate-800">
+                              {pair.main}
+                            </span>
+                            {pair.sub && (
+                              <div className="text-[11px] font-medium text-teal-800">
+                                ↳ {pair.sub}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="whitespace-nowrap">

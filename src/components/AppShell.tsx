@@ -50,7 +50,7 @@ const MAIN_ITEMS: NavItem[] = [
     href: "/",
     label: "لوحة القيادة والمتابعة",
     icon: LayoutDashboard,
-    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "viewer"],
+    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "warehouse_entry", "viewer"],
   },
   {
     href: "/sor",
@@ -79,6 +79,13 @@ const MAIN_ITEMS: NavItem[] = [
     customPerm: "CREATE_PDN",
   },
   {
+    href: "/pdn/warehouses",
+    label: "تعيين المخازن للأذون",
+    icon: Building2,
+    roles: ["admin", "supervisor", "warehouse_entry"],
+    customPerm: "ASSIGN_PDN_WAREHOUSE",
+  },
+  {
     href: "/payments",
     label: "المدفوعات وخطابات الصرف",
     icon: CreditCard,
@@ -90,6 +97,12 @@ const MAIN_ITEMS: NavItem[] = [
     icon: PlusCircle,
     roles: ["finance_letters", "admin"],
     customPerm: "CREATE_PAYMENT",
+  },
+  {
+    href: "/reports/summary",
+    label: "تقرير الأذون والفئات والمخازن",
+    icon: FileText,
+    roles: ["admin", "supervisor", "department_manager", "finance_entry", "contracts", "finance_letters", "viewer"],
   },
   {
     href: "/reports/companies",

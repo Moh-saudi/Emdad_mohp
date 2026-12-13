@@ -16,12 +16,24 @@ export async function GET(request: NextRequest) {
   const [{ data: technicalBodies }, { data: categories }, { data: profiles }] =
     await Promise.all([
       supabase.from("technical_bodies").select("id, name_ar"),
-      supabase.from("categories").select("id, name_ar"),
+      supabase.from("categories").select("id, parent_id, name_ar"),
       supabase.from("profiles").select("id, full_name"),
     ]);
 
   const bodyMap = new Map((technicalBodies || []).map((b) => [b.id, b.name_ar]));
-  const catMap = new Map((categories || []).map((c) => [c.id, c.name_ar]));
+  const catById = new Map((categories || []).map((c) => [c.id, c]));
+  const resolveCategoryPair = (catId: string) => {
+    const cat = catById.get(catId);
+    if (!cat) return { main: "", sub: "" };
+    if (cat.parent_id && catById.has(cat.parent_id)) {
+      let root = catById.get(cat.parent_id)!;
+      while (root.parent_id && catById.has(root.parent_id)) {
+        root = catById.get(root.parent_id)!;
+      }
+      return { main: root.name_ar, sub: cat.name_ar };
+    }
+    return { main: cat.name_ar, sub: "" };
+  };
   const profileMap = new Map((profiles || []).map((p) => [p.id, p.full_name]));
 
   const search = sp.get("search");
@@ -56,10 +68,13 @@ export async function GET(request: NextRequest) {
     return query.range(from, to);
   });
 
-  const sheetData = (rows || []).map((r) => ({
+  const sheetData = (rows || []).map((r) => {
+    const catPair = resolveCategoryPair(r.category_id);
+    return {
     "رقم الطلب": r.sor_number,
     "الجهة الفنية": bodyMap.get(r.technical_body_id) || "",
-    "الفئة": catMap.get(r.category_id) || "",
+    "الفئة الرئيسية": catPair.main,
+    "الفئة الفرعية": catPair.sub,
     "طبيعة السداد": r.payment_type === "advance" ? "سداد مقدم (عقد)" : "سداد بعد التوريد",
     "رقم / وصف العقد": r.contract_description || "",
     "جهة التصديق": r.approval_authority || "",
@@ -80,7 +95,8 @@ export async function GET(request: NextRequest) {
         : "طبيعي",
     "نسبة السداد %": Number(r.coverage_pct),
     "المسجِّل": profileMap.get(r.registered_by) || "",
-  }));
+    };
+  });
 
   const wb = XLSX.utils.book_new();
   const ws = XLSX.utils.json_to_sheet(sheetData);
