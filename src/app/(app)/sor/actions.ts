@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { requireActionPermission } from "@/lib/auth-server";
 import { parseSupabaseError } from "@/lib/errors";
 
@@ -48,8 +49,9 @@ export async function createSorAction(
     return { error: "المبلغ الإجمالي يجب أن يكون صفراً أو أكبر" };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  const writeClient =
+    user.role === "finance_entry" ? await createClient() : createAdminClient();
+  const { data, error } = await writeClient
     .from("supply_order_requests")
     .insert({
       sor_number: sorNumber,
@@ -123,8 +125,9 @@ export async function updateSorAction(
     return { error: "المبلغ الإجمالي يجب أن يكون صفراً أو أكبر" };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase
+  const writeClient =
+    user.role === "finance_entry" ? await createClient() : createAdminClient();
+  const { error } = await writeClient
     .from("supply_order_requests")
     .update({
       sor_number: sorNumber,

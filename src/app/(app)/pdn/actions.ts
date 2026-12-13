@@ -124,8 +124,9 @@ export async function createPdnAction(
   }
 
   const amountInWords = moneyToArabicWords(roundedAmount);
+  const writeClient = user.role === "contracts" ? supabase : createAdminClient();
 
-  const { data, error } = await supabase
+  const { data, error } = await writeClient
     .from("priced_delivery_notes")
     .insert({
       pdn_number: pdnNumber,
@@ -305,8 +306,9 @@ export async function updatePdnAction(
   }
 
   const amountInWords = moneyToArabicWords(roundedAmount);
+  const writeClient = user.role === "contracts" ? supabase : createAdminClient();
 
-  const { error } = await supabase
+  const { error } = await writeClient
     .from("priced_delivery_notes")
     .update({
       pdn_number: pdnNumber,
@@ -367,14 +369,16 @@ export async function returnPdnAction(
 }
 
 export async function deletePdnAction(pdnId: string): Promise<{ error: string | null }> {
+  let user;
   try {
-    await requireActionPermission("DELETE_PDN");
+    user = await requireActionPermission("DELETE_PDN");
   } catch (e: any) {
     return { error: parseSupabaseError(e) };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase
+  const writeClient =
+    user.role === "contracts" ? await createClient() : createAdminClient();
+  const { error } = await writeClient
     .from("priced_delivery_notes")
     .delete()
     .eq("id", pdnId);

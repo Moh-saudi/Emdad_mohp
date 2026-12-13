@@ -22,6 +22,7 @@ const DB_ERROR_MESSAGES: Record<string, string> = {
   SOR_TOTAL_BELOW_COVERED: "إجمالي الطلب أقل من قيمة الأذون المسجلة عليه",
   SOR_NUMBER_LOCKED: "لا يمكن تغيير رقم الطلب بعد تسجيل أذون عليه",
   "23505": "هذا الرقم مسجل من قبل",
+  "42501": "ليس لديك صلاحية تنفيذ هذه العملية على قاعدة البيانات",
   NOT_FOUND: "السجل غير موجود",
 };
 
@@ -38,7 +39,8 @@ export function parseSupabaseError(error: any): string {
   // Postgres custom exceptions
   const pgMsg = msg.match(/^([A-Z_0-9]+)/) ? msg : null;
   if (pgMsg) return getErrorMessage(msg);
-  // Postgres unique violation
+  // Postgres unique violation / RLS violation
   if (error?.code === "23505") return getErrorMessage("23505");
+  if (error?.code === "42501") return getErrorMessage("42501");
   return getErrorMessage(msg) || msg;
 }
