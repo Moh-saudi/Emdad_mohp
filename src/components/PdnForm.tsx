@@ -113,6 +113,7 @@ export default function PdnForm({
   const [sorSearch, setSorSearch] = useState("");
   const [remoteSors, setRemoteSors] = useState<SorOption[]>(sors);
   const [isSearchingSor, setIsSearchingSor] = useState(false);
+  const [sorOutOfScopeCount, setSorOutOfScopeCount] = useState(0);
   const [remoteDuplicatePdn, setRemoteDuplicatePdn] = useState<{
     exists: boolean;
     createdByName?: string | null;
@@ -221,11 +222,13 @@ export default function PdnForm({
     if (!q) {
       setRemoteSors(sors);
       setIsSearchingSor(false);
+      setSorOutOfScopeCount(0);
       return;
     }
 
     const controller = new AbortController();
     setIsSearchingSor(true);
+    setSorOutOfScopeCount(0);
     const timer = setTimeout(async () => {
       try {
         const params = new URLSearchParams({
@@ -240,6 +243,7 @@ export default function PdnForm({
         const json = await res.json();
         if (Array.isArray(json.items)) {
           setRemoteSors(json.items);
+          setSorOutOfScopeCount(Number(json.outOfScopeCount || 0));
         }
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
@@ -556,7 +560,11 @@ export default function PdnForm({
                   }
                 }}
                 placeholder="اكتب رقم طلب الإمداد (مثال: 8932731) أو وصف العقد للاختيار المباشر..."
-                emptyText="لا توجد طلبات إمداد مطابقة"
+                emptyText={
+                  sorOutOfScopeCount > 0
+                    ? "هذا الطلب موجود بالمنظومة ولكنه يتبع جهة فنية أو فئة خارج نطاق العمل المسكّن على حسابك — راجع مدير النظام لتعديل النطاق"
+                    : "لا توجد طلبات إمداد مطابقة"
+                }
                 isLoading={isSearchingSor}
               />
             </div>

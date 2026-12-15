@@ -971,9 +971,20 @@ export default function UsersClient({
                     </div>
 
                     <div>
-                      <label className="form-label mb-1.5">
-                        الجهات الفنية المسكّن عليها (اتركه فارغاً للكل)
-                      </label>
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <label className="form-label mb-0">
+                          الجهات الفنية المسكّن عليها (اتركه فارغاً لإتاحة كل الجهات)
+                        </label>
+                        {editBodyIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setEditBodyIds([])}
+                            className="text-[11px] font-bold text-red-600 hover:underline"
+                          >
+                            مسح التحديد (إتاحة الكل)
+                          </button>
+                        )}
+                      </div>
                       <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-3 text-xs">
                         {technicalBodies.map((tb) => (
                           <label key={tb.id} className="flex cursor-pointer items-center gap-2">
@@ -1364,7 +1375,20 @@ export default function UsersClient({
               </div>
 
               <div>
-                <div className="form-label mb-1.5">الجهات الفنية المسكّن عليها</div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <div className="form-label mb-0">
+                    الجهات الفنية المسكّن عليها (اتركه فارغاً لإتاحة كل الجهات)
+                  </div>
+                  {selectedScopeBodies.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedScopeBodies([])}
+                      className="text-[11px] font-bold text-red-600 hover:underline"
+                    >
+                      مسح التحديد (إتاحة الكل)
+                    </button>
+                  )}
+                </div>
                 <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-slate-200 p-3 text-xs">
                   {technicalBodies.map((tb) => (
                     <label key={tb.id} className="flex cursor-pointer items-center gap-2">
